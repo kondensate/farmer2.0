@@ -50,6 +50,7 @@ export class WorldScene {
     this.selected = { x: 0, y: 0 };
     this._createScene();
     this._createLighting();
+    this._createTextures();
     this._createFloor();
     this._createFarm();
     this._createDrone();
@@ -115,6 +116,61 @@ export class WorldScene {
     this.scene.remove(group);
   }
 
+
+  _createTextures() {
+    const make = (base, kind) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const image = ctx.createImageData(128, 128);
+      for (let y = 0; y < 128; y += 1) {
+        for (let x = 0; x < 128; x += 1) {
+          const index = (y * 128 + x) * 4;
+          const noise = seeded(x + y * 128, kind === 'wood' ? 18 : 42);
+          let shade = (noise - 0.5) * (kind === 'wood' ? 28 : 38);
+          if (kind === 'wood') {
+            shade += Math.sin(y * 0.18 + Math.sin(x * 0.07) * 1.8) * 8;
+            if (y % 29 < 2) shade -= 17;
+          } else {
+            if (noise > 0.94) shade += 22;
+            if (noise < 0.07) shade -= 20;
+          }
+          image.data[index] = Math.max(0, Math.min(255, base[0] + shade));
+          image.data[index + 1] = Math.max(0, Math.min(255, base[1] + shade));
+          image.data[index + 2] = Math.max(0, Math.min(255, base[2] + shade));
+          image.data[index + 3] = 255;
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+      if (kind === 'wood') {
+        ctx.strokeStyle = 'rgba(42,25,14,.22)';
+        ctx.lineWidth = 1;
+        for (let y = 14; y < 128; y += 31) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(35, y - 3, 80, y + 3, 128, y);
+          ctx.stroke();
+        }
+      } else {
+        for (let i = 0; i < 95; i += 1) {
+          const x = seeded(i, 2) * 128;
+          const y = seeded(i, 4) * 128;
+          ctx.fillStyle = i % 3 ? 'rgba(30,21,14,.13)' : 'rgba(192,139,83,.17)';
+          ctx.fillRect(x, y, 1 + seeded(i, 6) * 2, 1 + seeded(i, 7) * 2);
+        }
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = 4;
+      return texture;
+    };
+    this.woodTexture = make([126, 83, 48], 'wood');
+    this.soilTexture = make([104, 68, 43], 'soil');
+  }
+
   _createFarm() {
     if (this.farmGroup) this._clearGroup(this.farmGroup);
     this.farmGroup = new THREE.Group();
@@ -127,7 +183,8 @@ export class WorldScene {
     const width = size * span;
     const center = (size - 1) * span / 2;
 
-    const foundation = mesh(new THREE.BoxGeometry(width + 0.5, 0.42, width + 0.5), material(0x503822), this.farmGroup, 0, -0.18, 0);
+    const foundationMaterial = new THREE.MeshStandardMaterial({ color: 0x68452d, map: this.woodTexture, roughness: 0.98, flatShading: true });
+    const foundation = mesh(new THREE.BoxGeometry(width + 0.5, 0.42, width + 0.5), foundationMaterial, this.farmGroup, 0, -0.18, 0);
     foundation.castShadow = true;
     const underLip = mesh(new THREE.BoxGeometry(width + 0.66, 0.12, width + 0.66), material(0x3e3025), this.farmGroup, 0, -0.39, 0);
     underLip.castShadow = false;
@@ -148,8 +205,8 @@ export class WorldScene {
         const group = new THREE.Group();
         group.position.set((x - (size - 1) / 2) * span, 0, (y - (size - 1) / 2) * span);
         this.farmGroup.add(group);
-        const woodMat = material(COLORS.wood[Math.floor(seeded(x + y * size, 1) * COLORS.wood.length)]);
-        const soilMat = material(COLORS.soil[Math.floor(seeded(x + y * size, 2) * COLORS.soil.length)]);
+        const woodMat = new THREE.MeshStandardMaterial({ color: COLORS.wood[Math.floor(seeded(x + y * size, 1) * COLORS.wood.length)], map: this.woodTexture, roughness: 0.98, flatShading: true });
+        const soilMat = new THREE.MeshStandardMaterial({ color: COLORS.soil[Math.floor(seeded(x + y * size, 2) * COLORS.soil.length)], map: this.soilTexture, roughness: 1, flatShading: true });
         mesh(new THREE.BoxGeometry(1.045, 0.14, 1.045), woodMat, group, 0, 0.035, 0);
         const soil = mesh(new THREE.BoxGeometry(0.87, 0.055, 0.87), soilMat, group, 0, 0.135, 0);
         soil.userData.tile = { x, y };
@@ -443,6 +500,13 @@ export class WorldScene {
       this.droneGroup.position.y = 0.04 + Math.sin(performance.now() * 0.0025) * 0.045;
       this.droneGroup.rotation.y = this.droneGroup.rotation.y * 0.92 + (this.simulation.robot.direction === 'East' ? -0.12 : this.simulation.robot.direction === 'West' ? 0.12 : 0) * 0.08;
       for (let i = 0; i < this.rotors.length; i += 1) this.rotors[i].rotation.y += delta * (i % 2 ? -46 : 46);
+      const windTime = performance.now() * 0.001;
+      for (let y = 0; y < this.tiles.length; y += 1) {
+        for (let x = 0; x < this.tiles[y].length; x += 1) {
+          const crop = this.tiles[y][x].crop;
+          if (crop) crop.rotation.z = Math.sin(windTime * 0.8 + x * 0.63 + y * 0.37) * 0.012;
+        }
+      }
       this.droneShadow.position.x = this.droneGroup.position.x;
       this.droneShadow.position.z = this.droneGroup.position.z;
     }

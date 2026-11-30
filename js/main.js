@@ -178,6 +178,7 @@ async function startProgram() {
         else if (!isMove || simulation.actions % 7 === 0) addConsole(message, 'system');
         if (isMove) {
           selected = { x: simulation.robot.x, y: simulation.robot.y };
+          if (scene) scene.setSelection(selected.x, selected.y);
         }
         if (scene) scene.syncFromSimulation();
         $('progressBar').style.width = ((simulation.actions % (simulation.size * simulation.size)) / (simulation.size * simulation.size) * 100) + '%';
