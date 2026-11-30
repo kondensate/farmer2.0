@@ -112,7 +112,7 @@ button { cursor: pointer; }
 .console-output .console-system { color: #81957a; }
 .console-output .console-error { color: #df896c; }
 .console-output .console-success { color: #b7ce78; }
-.command-tray { min-height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 5px; padding: 0 12px; background: #29312b; border-top: 1px solid #3b443b; }
+.command-tray { overflow-x: auto; min-height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 5px; padding: 0 12px; background: #29312b; border-top: 1px solid #3b443b; }
 .command-tray > span { margin-right: 3px; color: #788477; font: 8px var(--mono); }
 .command-tray button { padding: 4px 7px; border: 1px solid #465044; border-radius: 3px; background: #354035; color: #b7c7a6; font: 8px var(--mono); }
 .command-tray button:hover { border-color: #a4bf69; color: #e0ebc8; }
