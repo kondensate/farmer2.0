@@ -1,1 +1,10 @@
-{"name":"farm-automation","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js"}}
+{
+  "name": "farm-automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run check && node --test tests/*.test.js",
+    "check": "node --check js/main.js && node --check js/scene/WorldScene.js && node --check js/game/FarmSimulation.js && node --check js/programming/TinyPython.js && node --check js/ui/CodeEditor.js && node --check js/save/SaveManager.js"
+  }
+}
