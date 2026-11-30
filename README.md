@@ -18,9 +18,11 @@ Then visit http://localhost:8080.
 
 - Low-poly 3D floating farm made from wooden framed plots, soil, crops, rocks, and a hovering animated drone.
 - Orbit camera, zoom, home view, tile selection, and a responsive code window.
-- Python-like command language with variables, arithmetic, comparisons, if / elif / else, while, and for ... in range(...).
+- Safe Python-like language with variables, arithmetic, comparisons, if / elif / else, while, stepped range loops, reusable `def` functions with parameters, and early `return`.
 - Safe expression parser and interpreter. No eval() or new Function() is used.
-- Drone commands: move, turn_left, turn_right, till, plant, harvest, water, and fertilize.
+- Drone commands: move, turn_left, turn_right, till, plant, harvest, water, fertilize, `sell()`, and `buy_seeds(amount)`.
+- Market economy: sell harvested crops, wood, and hay for coins; purchase seed stock; wallet balance persists in local saves.
+- Economy queries: `get_money()` and `num_items(item)`.
 - World queries: get_pos_x, get_pos_y, get_world_size, get_ground_type, get_entity_type, can_harvest, and num_items.
 - Crops: carrots, wheat, pumpkins, trees, potatoes, and grass.
 - Research unlocks, farm expansion, resource inventory, growth simulation, local saves, and JSON export.
@@ -56,7 +58,7 @@ Then visit http://localhost:8080.
         if row < get_world_size() - 1:
             move(South)
 
-The language is intentionally a safe subset rather than CPython. It currently does not implement user-defined functions, lists, indexing, imports, or the full Python standard library.
+The language is intentionally a safe subset rather than CPython. User functions are procedures (they accept parameters and may use a bare `return`); return values, lists, indexing, imports, and the full Python standard library are not implemented.
 
 ## Architecture
 
@@ -75,7 +77,7 @@ Run npm test. GitHub Actions also runs the Node.js test suite on pushes and pull
 
 ## Publish with GitHub Pages
 
-In repository settings choose Pages → Deploy from a branch → main → /(root). For this 3D rebuild, merge the 3d-rebuild branch into main when it is ready to publish.
+In repository settings choose Pages → Deploy from a branch → main → /(root). The published build is served from `main`.
 
 ## License
 
