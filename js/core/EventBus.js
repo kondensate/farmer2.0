@@ -1,0 +1,1 @@
+export class EventBus{#events=new Map();on(name,callback){if(!this.#events.has(name))this.#events.set(name,new Set());this.#events.get(name).add(callback);return()=>this.off(name,callback)}off(name,callback){this.#events.get(name)?.delete(callback)}emit(name,payload){for(const callback of this.#events.get(name)||[])callback(payload)}clear(){this.#events.clear()}}
