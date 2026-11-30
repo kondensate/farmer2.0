@@ -21,7 +21,7 @@ Updated: 2026-11-30
 
 ## Outstanding work
 - [ ] Interpreter: expressions, boolean composition, `for`, user functions, return values, arrays, robust else-if, real variable support and debugger stepping.
-- [ ] Cooperative pause/resume during code execution; currently asynchronous timer stepping on the main thread.
+- [ ] Cooperative pause/resume during execution; currently asynchronous timer stepping on the main thread.
 - [ ] Multiple robot types, individual programs, inventory capacities, upgrades and repair.
 - [ ] Dynamic market, automated selling, equipment/territory purchases and production costs.
 - [ ] Research currency, technology dependency graph and functional unlock effects.
