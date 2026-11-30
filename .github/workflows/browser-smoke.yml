@@ -1,0 +1,27 @@
+name: Browser smoke
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start static server
+        run: python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/farm-server.log 2>&1 &
+      - name: Run browser smoke test
+        run: node scripts/browser-smoke.mjs
+      - name: Upload preview screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farm-automation-browser-preview
+          path: farm-automation-preview.png
+          if-no-files-found: ignore
