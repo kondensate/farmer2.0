@@ -91,3 +91,18 @@ test('unknown function calls remain rejected during compilation', () => {
   const engine = new TinyPythonEngine(new FarmSimulation());
   assert.throws(() => engine.compile('teleport_to_moon()'), /unknown command/i);
 });
+
+test('trade commands can run from an automation script', () => {
+  const farm = new FarmSimulation();
+  farm.inventory.carrot = 4;
+  const engine = new TinyPythonEngine(farm);
+  const iterator = engine.run('sell()\\nbuy_seeds(5)');
+  let result = iterator.next();
+  while (!result.done) {
+    if (result.value.type === 'command') farm.executeAction(result.value.name, result.value.args);
+    result = iterator.next();
+  }
+  assert.equal(farm.inventory.carrot, 0);
+  assert.equal(farm.inventory.seeds, 69);
+  assert.equal(farm.money, 120 + 4 * 8 - 5 * 4);
+});
