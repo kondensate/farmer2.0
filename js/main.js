@@ -65,12 +65,12 @@ function clockText() {
 
 function renderResources() {
   const resources = [
-    ['🌾', 'wheat'], ['🥕', 'carrot'], ['🪵', 'wood'],
-    ['🌿', 'hay'], ['🎃', 'pumpkin'], ['🌱', 'seeds']
+    ['🪙', 'money'], ['🌾', 'wheat'], ['🥕', 'carrot'], ['🥔', 'potato'],
+    ['🪵', 'wood'], ['🌿', 'hay'], ['🎃', 'pumpkin'], ['🌱', 'seeds']
   ];
   $('resourceBar').innerHTML = resources.map(([icon, key]) =>
     '<div class="resource-pill" title="' + key + '"><span class="resource-icon">' + icon +
-    '</span><span class="resource-value">' + Number(simulation.inventory[key] || 0).toLocaleString('en-US') + '</span></div>'
+    '</span><span class="resource-value">' + Number(key === 'money' ? simulation.money : simulation.inventory[key] || 0).toLocaleString('en-US') + '</span></div>'
   ).join('');
 }
 
@@ -244,6 +244,22 @@ function costText(cost) {
   return Object.entries(cost).map(([key, amount]) => (icons[key] || '') + ' ' + amount + ' ' + key).join('　');
 }
 
+function showMarket() {
+  const items = Object.entries(simulation.marketPrices()).map(([key, item]) => {
+    const stock = Number(simulation.inventory[key] || 0);
+    return '<article class="market-item"><div class="market-icon">' + item.icon + '</div>' +
+      '<div class="market-copy"><b>' + item.label + '</b><small>In storage: ' + stock + ' · ' + item.price + ' coins each</small></div>' +
+      '<button class="unlock-button" data-market-sell="' + key + '" ' + (stock <= 0 ? 'disabled' : '') + '>SELL ' + (stock || '') + '</button></article>';
+  }).join('');
+  const html = '<div class="market-balance"><span>WALLET BALANCE</span><b>🪙 ' + simulation.money.toLocaleString('en-US') + ' coins</b></div>' +
+    '<div class="market-list">' + items + '</div>' +
+    '<div class="market-actions"><button class="market-action" data-market-buy="10">BUY 10 SEEDS · 40 🪙</button>' +
+    '<button class="market-action" data-market-buy="25">BUY 25 SEEDS · 100 🪙</button>' +
+    '<button class="market-action market-action-secondary" data-market-sell-all>SELL ALL PRODUCE</button></div>' +
+    '<p class="market-note">Harvest crops with your drone, then sell stored produce to fund more seeds and research.</p>';
+  openModal('Farm market', 'TRADE & SUPPLIES', html);
+}
+
 function showResearch() {
   const items = simulation.researchList();
   const html = '<div class="research-list">' + items.map(item => {
@@ -265,15 +281,19 @@ function showHelp() {
     ['get_world_size()', 'Read the current farm width.'],
     ['get_entity_type()', 'Read the crop on the current tile.'],
     ['get_ground_type()', 'Returns Grounds.Soil or Grounds.Grassland.'],
-    ['water() / fertilize()', 'Speed up crop growth.']
+    ['water() / fertilize()', 'Speed up crop growth.'],
+    ['sell()', 'Sell all stored produce for coins.'],
+    ['buy_seeds(10)', 'Buy 10 seed units for 40 coins.'],
+    ['get_money()', 'Read your current wallet balance.'],
+    ['def sweep_row(y):', 'Define reusable helper functions with parameters.']
   ];
   openModal('Programming guide', 'FARM OS LANGUAGE REFERENCE', '<div class="help-grid">' + commands.map(([code, description]) =>
     '<div class="help-command"><code>' + code + '</code><p>' + description + '</p></div>'
-  ).join('') + '</div><p style="color:#9ba99a;font:10px/1.6 var(--mono);margin:14px 0 0">Supported syntax: variables, arithmetic, comparisons, if / elif / else, while, for x in range(n), and logical operators. Use four spaces for indentation.</p>');
+  ).join('') + '</div><p style="color:#9ba99a;font:10px/1.6 var(--mono);margin:14px 0 0">Supported syntax: variables, arithmetic, comparisons, if / elif / else, while, for x in range(n), user-defined def functions, return, and logical operators. range() accepts an optional step. Use four spaces for indentation.</p>');
 }
 
 function showSettings() {
-  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.0 · 3D PREVIEW</b></div>');
+  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.1 · ECONOMY UPDATE</b></div>');
   $('exportSave').addEventListener('click', () => {
     const data = JSON.stringify({ simulation: simulation.getState(), code: editor.getValue() }, null, 2);
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -295,6 +315,7 @@ $('pauseButton').addEventListener('click', pauseProgram);
 $('stopButton').addEventListener('click', stopProgram);
 $('saveButton').addEventListener('click', () => persist(true));
 $('researchButton').addEventListener('click', showResearch);
+$('marketButton').addEventListener('click', showMarket);
 $('helpButton').addEventListener('click', showHelp);
 $('settingsButton').addEventListener('click', showSettings);
 $('modalClose').addEventListener('click', closeModal);
@@ -333,6 +354,23 @@ $('codeEditor').addEventListener('keydown', event => {
     startProgram();
   }
 });
+$('modalContent').addEventListener('click', event => {
+  const sellButton = event.target.closest('[data-market-sell]');
+  const buyButton = event.target.closest('[data-market-buy]');
+  const sellAllButton = event.target.closest('[data-market-sell-all]');
+  if (!sellButton && !buyButton && !sellAllButton) return;
+  try {
+    let message;
+    if (sellButton) message = simulation.sell(sellButton.dataset.marketSell);
+    else if (buyButton) message = simulation.buySeeds(Number(buyButton.dataset.marketBuy));
+    else message = simulation.sellAll();
+    addConsole(message, 'success');
+    refreshHUD();
+    persist(false);
+    showMarket();
+  } catch (error) { toast(error.message); }
+});
+
 window.addEventListener('beforeunload', () => persist(false));
 
 let lastFrame = performance.now();
