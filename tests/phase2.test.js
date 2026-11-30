@@ -54,7 +54,7 @@ test('user-defined functions accept parameters and can return early', () => {
     '    return',
     '    water()',
     'prepare(Entities.Potato)'
-  ].join('\\n');
+  ].join('\n');
   const iterator = engine.run(program);
   let result = iterator.next();
   while (!result.done) {
@@ -74,7 +74,7 @@ test('range accepts an explicit step and get_money reads the wallet', () => {
     'for i in range(0, 4, 2):',
     '    move(East)',
     'print(start_cash)'
-  ].join('\\n');
+  ].join('\n');
   const iterator = engine.run(program);
   const logs = [];
   let result = iterator.next();
@@ -96,7 +96,7 @@ test('trade commands can run from an automation script', () => {
   const farm = new FarmSimulation();
   farm.inventory.carrot = 4;
   const engine = new TinyPythonEngine(farm);
-  const iterator = engine.run('sell()\\nbuy_seeds(5)');
+  const iterator = engine.run('sell()\nbuy_seeds(5)');
   let result = iterator.next();
   while (!result.done) {
     if (result.value.type === 'command') farm.executeAction(result.value.name, result.value.args);
