@@ -1,0 +1,8 @@
+import {CONFIG,CROPS} from '../config.js';const key=(x,y)=>x+','+y;
+export class World{constructor(data){this.width=data?.width||CONFIG.world.width;this.height=data?.height||CONFIG.world.height;this.tiles=new Map();if(data?.tiles){for(const t of data.tiles)this.tiles.set(key(t.x,t.y),t)}else for(let y=0;y<this.height;y++)for(let x=0;x<this.width;x++)this.tiles.set(key(x,y),{x,y,kind:'soil',moisture:3,fertilizer:0,crop:null})}
+get(x,y){return this.tiles.get(key(x,y))||null}ensure(x,y){return x<0||y<0||x>=this.width||y>=this.height?null:this.get(x,y)}
+plant(x,y,name){const t=this.ensure(x,y);if(!t||!CROPS[name]||t.crop||t.kind!=='soil')return false;t.crop={type:name,progress:0,stage:0,ready:false};return true}
+harvest(x,y){const t=this.ensure(x,y);if(!t?.crop?.ready)return null;const c=CROPS[t.crop.type],amount=c.yield+(t.fertilizer?1:0);t.crop=null;t.moisture=Math.max(0,t.moisture-1);t.fertilizer=0;return{type:c.name,amount,price:c.sell*amount}}
+water(x,y){const t=this.ensure(x,y);if(!t)return false;t.moisture=Math.min(5,t.moisture+3);return true}fertilize(x,y){const t=this.ensure(x,y);if(!t||t.fertilizer)return false;t.fertilizer=1;return true}
+tick(weather='clear'){for(const t of this.tiles.values())if(t.crop&&!t.crop.ready){if(t.moisture>0){t.crop.progress+=weather==='rain'?2:1;if(weather!=='rain')t.moisture--}else t.crop.progress=Math.max(0,t.crop.progress-.15);const crop=CROPS[t.crop.type];t.crop.stage=Math.min(3,Math.floor(t.crop.progress/crop.growth*4));t.crop.ready=t.crop.progress>=crop.growth}}
+serialize(){return{width:this.width,height:this.height,tiles:[...this.tiles.values()]}}static from(data){return new World(data)}}
