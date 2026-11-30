@@ -191,6 +191,8 @@ export class FarmSimulation {
     if (action === 'harvest') return this.harvest();
     if (action === 'water') return this.water();
     if (action === 'fertilize') return this.fertilize();
+    if (action === 'sell') return this.sellAll();
+    if (action === 'buy_seeds') return this.buySeeds(args[0]);
     if (action === 'do_a_flip') {
       this.actions += 1;
       return 'Drone performed a flip.';
@@ -346,7 +348,7 @@ export class FarmSimulation {
         };
       })
     );
-    this.money = Math.max(0, Number(state.money) || 120);
+    this.money = Number.isFinite(Number(state.money)) ? Math.max(0, Number(state.money)) : 120;
     this.day = Math.max(1, Number(state.day) || 1);
     this.minutes = Number(state.minutes) || 480;
     this.elapsed = Number(state.elapsed) || 0;
