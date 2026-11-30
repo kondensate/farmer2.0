@@ -180,7 +180,7 @@ class ProgramParser {
     match = text.match(/^for\s+([A-Za-z_]\w*)\s+in\s+range\((.+)\):$/);
     if (match) {
       const parts = match[2].split(',').map(part => part.trim());
-      if (parts.length > 2 || parts.some(part => !part)) throw new Error('range() supports one or two arguments at line ' + row.line + '.');
+      if (parts.length > 3 || parts.some(part => !part)) throw new Error('range() supports one to three arguments at line ' + row.line + '.');
       return { type: 'for', variable: match[1], range: parts.map(parseExpression), body: this.consumeBody(indent), line: row.line };
     }
 
