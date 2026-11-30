@@ -328,7 +328,13 @@ export class WorldScene {
         if (!force && tile.cropKey === key) continue;
         if (tile.crop) {
           tile.group.remove(tile.crop);
-          tile.crop.traverse(object => { if (object.geometry) object.geometry.dispose(); });
+          tile.crop.traverse(object => {
+            if (object.geometry) object.geometry.dispose();
+            if (object.material) {
+              const materials = Array.isArray(object.material) ? object.material : [object.material];
+              for (const entry of materials) entry.dispose();
+            }
+          });
           tile.crop = null;
         }
         if (cell.crop) {

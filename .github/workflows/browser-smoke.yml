@@ -23,5 +23,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: farm-automation-browser-preview
-          path: farm-automation-preview.png
+          path: farm-automation-*.png
           if-no-files-found: ignore

@@ -34,14 +34,17 @@ try {
     throw new Error('Starter program did not complete: ' + output);
   }
 
+  await page.screenshot({ path: 'farm-automation-desktop.png' });
+
   await page.locator('#researchButton').click();
   await page.locator('#modalTitle').waitFor({ state: 'visible' });
   const title = await page.locator('#modalTitle').textContent();
   if (title !== 'Technology') throw new Error('Research dialog did not open.');
+  await page.locator('#modalClose').click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: 'farm-automation-preview.png' });
+  await page.screenshot({ path: 'farm-automation-mobile.png' });
 
   if (pageErrors.length) throw new Error('Browser errors: ' + pageErrors.join(' | '));
   console.log('Browser smoke test passed:', JSON.stringify(rendererInfo), 'program:', execution, 'viewport: 390×844');
