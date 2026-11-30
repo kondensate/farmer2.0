@@ -18,7 +18,7 @@ export class Game {
     this.weather = data?.weather || 'clear';
     this.unlocked = data?.unlocked ?? ['carrot','potato'];
     this.research = data?.research ?? 0;
-    this.workCount = data?.workCount ?? this.robot.commands ?? 0;
+    this.workCount = data?.workCount ?? 0;
     this.paused = false;
     this.running = false;
     this.lastMessage = 'Ферма готова к работе.';
