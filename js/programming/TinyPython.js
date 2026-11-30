@@ -1,11 +1,11 @@
 const COMMANDS = new Set([
   'move', 'turn_left', 'turn_right', 'till', 'plant', 'harvest',
-  'water', 'fertilize', 'do_a_flip', 'clear'
+  'water', 'fertilize', 'do_a_flip', 'clear', 'sell', 'buy_seeds'
 ]);
 
 const BUILTINS = new Set([
   'get_pos_x', 'get_pos_y', 'get_world_size', 'get_ground_type',
-  'get_entity_type', 'can_harvest', 'num_items', 'min', 'max', 'abs', 'round'
+  'get_entity_type', 'can_harvest', 'num_items', 'get_money', 'min', 'max', 'abs', 'round', 'len'
 ]);
 
 function tokenizeExpression(source) {
@@ -106,6 +106,7 @@ class ProgramParser {
       return { raw: expanded, text: trimmed, indent: expanded.length - expanded.trimStart().length, line: index + 1 };
     }).filter(row => row.text && !row.text.startsWith('#'));
     this.index = 0;
+    this.functionNames = new Set(this.lines.map(row => row.text.match(/^def\s+([A-Za-z_]\w*)\s*\(/)).filter(Boolean).map(match => match[1]));
   }
 
   current() { return this.lines[this.index]; }
@@ -143,7 +144,18 @@ class ProgramParser {
     const indent = row.indent;
     this.index += 1;
 
-    let match = text.match(/^if\s+(.+):$/);
+    let match = text.match(/^def\s+([A-Za-z_]\w*)\s*\((.*?)\):$/);
+    if (match) {
+      if (indent !== 0) throw new Error('Define functions at the top level (line ' + row.line + ').');
+      const name = match[1];
+      if (COMMANDS.has(name) || BUILTINS.has(name) || name === 'print') throw new Error('Function name "' + name + '" is reserved (line ' + row.line + ').');
+      const params = match[2].trim() ? match[2].split(',').map(value => value.trim()) : [];
+      if (params.some(value => !/^[A-Za-z_]\w*$/.test(value)) || new Set(params).size !== params.length) throw new Error('Invalid function parameters at line ' + row.line + '.');
+      return { type: 'function', name, params, body: this.consumeBody(indent), line: row.line };
+    }
+    if (text === 'return') return { type: 'return', line: row.line };
+
+    match = text.match(/^if\s+(.+):$/);
     if (match) {
       const branches = [{ condition: parseExpression(match[1]), body: this.consumeBody(indent) }];
       let otherwise = [];
@@ -168,7 +180,7 @@ class ProgramParser {
     match = text.match(/^for\s+([A-Za-z_]\w*)\s+in\s+range\((.+)\):$/);
     if (match) {
       const parts = match[2].split(',').map(part => part.trim());
-      if (parts.length > 2 || parts.some(part => !part)) throw new Error('range() supports one or two arguments at line ' + row.line + '.');
+      if (parts.length > 3 || parts.some(part => !part)) throw new Error('range() supports one to three arguments at line ' + row.line + '.');
       return { type: 'for', variable: match[1], range: parts.map(parseExpression), body: this.consumeBody(indent), line: row.line };
     }
 
@@ -183,7 +195,7 @@ class ProgramParser {
 
     const call = parseExpression(text);
     if (call.type !== 'call') throw new Error('Expected a command at line ' + row.line + '.');
-    if (!COMMANDS.has(call.name) && call.name !== 'print') {
+    if (!COMMANDS.has(call.name) && call.name !== 'print' && !this.functionNames.has(call.name)) {
       throw new Error('Unknown command "' + call.name + '" at line ' + row.line + '.');
     }
     return { type: 'call', name: call.name, args: call.args, line: row.line };
@@ -246,10 +258,14 @@ function evaluate(node, env, simulation) {
       case 'get_entity_type': return simulation.getEntityType();
       case 'can_harvest': return simulation.canHarvest();
       case 'num_items': return simulation.numItems(args[0]);
+      case 'get_money': return simulation.getMoney();
       case 'min': return Math.min(...args.map(Number));
       case 'max': return Math.max(...args.map(Number));
       case 'abs': return Math.abs(Number(args[0]));
       case 'round': return Math.round(Number(args[0]));
+      case 'len':
+        if (typeof args[0] !== 'string') throw new Error('len() currently supports text values.');
+        return args[0].length;
       default: throw new Error('Function "' + node.name + '" is not available.');
     }
   }
@@ -268,8 +284,11 @@ export class TinyPythonEngine {
 
   *run(source) {
     const program = this.compile(source);
+    const functions = Object.create(null);
+    for (const node of program) if (node.type === 'function') functions[node.name] = node;
     const env = Object.create(null);
-    const budget = { steps: 0 };
+    env.__functions = functions;
+    const budget = { steps: 0, functionDepth: 0 };
     yield* this.executeBlock(program, env, budget);
   }
 
@@ -277,7 +296,8 @@ export class TinyPythonEngine {
     for (const node of nodes) {
       budget.steps += 1;
       if (budget.steps > this.maxSteps) throw new Error('Program stopped: instruction limit reached.');
-      if (node.type === 'pass') continue;
+      if (node.type === 'pass' || node.type === 'function') continue;
+      if (node.type === 'return') return true;
 
       if (node.type === 'assign') {
         const value = evaluate(node.value, env, this.simulation);
@@ -297,8 +317,18 @@ export class TinyPythonEngine {
         const args = node.args.map(arg => evaluate(arg, env, this.simulation));
         if (node.name === 'print') {
           yield { type: 'log', line: node.line, message: args.map(String).join(' ') };
-        } else {
+        } else if (COMMANDS.has(node.name)) {
           yield { type: 'command', line: node.line, name: node.name, args };
+        } else {
+          const fn = env.__functions[node.name];
+          if (!fn) throw new Error('Function "' + node.name + '" is not defined.');
+          if (args.length !== fn.params.length) throw new Error(node.name + '() expects ' + fn.params.length + ' argument(s), got ' + args.length + '.');
+          if (budget.functionDepth >= 32) throw new Error('Function call depth limit reached.');
+          const local = Object.create(env);
+          fn.params.forEach((name, index) => { local[name] = args[index]; });
+          budget.functionDepth += 1;
+          try { yield* this.executeBlock(fn.body, local, budget); }
+          finally { budget.functionDepth -= 1; }
         }
         continue;
       }
@@ -307,12 +337,16 @@ export class TinyPythonEngine {
         let executed = false;
         for (const branch of node.branches) {
           if (truthy(evaluate(branch.condition, env, this.simulation))) {
-            yield* this.executeBlock(branch.body, env, budget);
+            const returned = yield* this.executeBlock(branch.body, env, budget);
+            if (returned) return true;
             executed = true;
             break;
           }
         }
-        if (!executed && node.otherwise.length) yield* this.executeBlock(node.otherwise, env, budget);
+        if (!executed && node.otherwise.length) {
+          const returned = yield* this.executeBlock(node.otherwise, env, budget);
+          if (returned) return true;
+        }
         continue;
       }
 
@@ -322,7 +356,8 @@ export class TinyPythonEngine {
           loops += 1;
           budget.steps += 1;
           if (budget.steps > this.maxSteps || loops > this.maxSteps) throw new Error('Program stopped: while loop limit reached.');
-          yield* this.executeBlock(node.body, env, budget);
+          const returned = yield* this.executeBlock(node.body, env, budget);
+          if (returned) return true;
         }
         continue;
       }
@@ -331,14 +366,16 @@ export class TinyPythonEngine {
         const values = node.range.map(item => Number(evaluate(item, env, this.simulation)));
         const start = values.length === 1 ? 0 : values[0];
         const end = values.length === 1 ? values[0] : values[1];
-        const step = start <= end ? 1 : -1;
+        const step = values.length === 3 ? values[2] : (start <= end ? 1 : -1);
+        if (!Number.isFinite(step) || step === 0) throw new Error('range() step must be a non-zero number.');
         let loops = 0;
         for (let value = start; step > 0 ? value < end : value > end; value += step) {
           loops += 1;
           budget.steps += 1;
           if (budget.steps > this.maxSteps || loops > this.maxSteps) throw new Error('Program stopped: range loop limit reached.');
           env[node.variable] = value;
-          yield* this.executeBlock(node.body, env, budget);
+          const returned = yield* this.executeBlock(node.body, env, budget);
+          if (returned) return true;
         }
       }
     }

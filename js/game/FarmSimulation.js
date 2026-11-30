@@ -18,7 +18,8 @@ export class FarmSimulation {
     this.actions = 0;
     this.totalHarvested = 0;
     this.robot = { x: 0, y: 0, direction: 'North', energy: 100 };
-    this.inventory = { carrot: 0, wheat: 0, wood: 0, hay: 0, pumpkin: 0, seeds: 64 };
+    this.money = 120;
+    this.inventory = { carrot: 0, wheat: 0, wood: 0, hay: 0, pumpkin: 0, potato: 0, seeds: 64 };
     this.unlocked = ['carrot', 'basic'];
     this.research = {
       quickGrowth: false,
@@ -190,6 +191,8 @@ export class FarmSimulation {
     if (action === 'harvest') return this.harvest();
     if (action === 'water') return this.water();
     if (action === 'fertilize') return this.fertilize();
+    if (action === 'sell') return this.sellAll();
+    if (action === 'buy_seeds') return this.buySeeds(args[0]);
     if (action === 'do_a_flip') {
       this.actions += 1;
       return 'Drone performed a flip.';
@@ -256,9 +259,70 @@ export class FarmSimulation {
     if (oldSize < 10) this.robot.x = Math.min(this.robot.x, 9);
   }
 
+  marketPrices() {
+    return {
+      carrot: { label: 'Carrot', icon: '🥕', price: 8 },
+      wheat: { label: 'Wheat', icon: '🌾', price: 6 },
+      pumpkin: { label: 'Pumpkin', icon: '🎃', price: 18 },
+      potato: { label: 'Potato', icon: '🥔', price: 10 },
+      wood: { label: 'Wood', icon: '🪵', price: 14 },
+      hay: { label: 'Hay', icon: '🌿', price: 2 }
+    };
+  }
+
+  getMoney() {
+    return this.money;
+  }
+
+  sell(resource, amount = null) {
+    const key = String(resource || '').toLowerCase();
+    const item = this.marketPrices()[key];
+    if (!item) throw new Error('This resource cannot be sold: ' + key + '.');
+    const available = Number(this.inventory[key] || 0);
+    const quantity = amount == null ? available : Math.floor(Number(amount));
+    if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Sale quantity must be a positive number.');
+    if (quantity > available) throw new Error('Not enough ' + key + ' in storage.');
+    if (quantity === 0) throw new Error('There is nothing to sell.');
+    const earned = quantity * item.price;
+    this.inventory[key] = available - quantity;
+    this.money += earned;
+    this.actions += 1;
+    return 'Sold ' + item.label.toLowerCase() + ' × ' + quantity + ' for ' + earned + ' coins.';
+  }
+
+  sellAll() {
+    let earned = 0;
+    let sold = 0;
+    for (const [key, item] of Object.entries(this.marketPrices())) {
+      const quantity = Number(this.inventory[key] || 0);
+      if (quantity > 0) {
+        this.inventory[key] = 0;
+        earned += quantity * item.price;
+        sold += quantity;
+      }
+    }
+    if (!sold) return 'Storage is empty. Nothing to sell.';
+    this.money += earned;
+    this.actions += 1;
+    return 'Sold ' + sold + ' items for ' + earned + ' coins.';
+  }
+
+  buySeeds(amount = 10) {
+    const quantity = Math.floor(Number(amount));
+    if (!Number.isFinite(quantity) || quantity < 1 || quantity > 100) {
+      throw new Error('Buy between 1 and 100 seed units at a time.');
+    }
+    const cost = quantity * 4;
+    if (this.money < cost) throw new Error('Not enough coins. Need ' + cost + ' coins.');
+    this.money -= cost;
+    this.inventory.seeds += quantity;
+    this.actions += 1;
+    return 'Bought ' + quantity + ' seed units for ' + cost + ' coins.';
+  }
+
   getState() {
     return {
-      size: this.size, day: this.day, minutes: this.minutes, elapsed: this.elapsed,
+      size: this.size, day: this.day, minutes: this.minutes, elapsed: this.elapsed, money: this.money,
       actions: this.actions, totalHarvested: this.totalHarvested,
       robot: { ...this.robot }, inventory: { ...this.inventory },
       unlocked: [...this.unlocked], research: { ...this.research },
@@ -284,6 +348,7 @@ export class FarmSimulation {
         };
       })
     );
+    this.money = Number.isFinite(Number(state.money)) ? Math.max(0, Number(state.money)) : 120;
     this.day = Math.max(1, Number(state.day) || 1);
     this.minutes = Number(state.minutes) || 480;
     this.elapsed = Number(state.elapsed) || 0;
