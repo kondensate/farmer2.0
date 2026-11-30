@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseProgram,runProgram} from '../js/programming/Interpreter.js';import {World} from '../js/world/World.js';import {Robot} from '../js/robot/Robot.js';
+test('parses commands and repeat blocks',()=>{const ast=parseProgram('repeat 2:\n    move()');assert.equal(ast[0].type,'repeat');assert.equal(ast[0].body.length,1)});
+test('rejects unsupported while loop',()=>assert.throws(()=>parseProgram('while True:\n    move()'),/не поддерживается/i));
+test('limits instruction count',async()=>{const api={move(){},turnLeft(){},turnRight(){},plant(){},harvest(){},water(){},fertilize(){},wait(){},canHarvest(){return false},getX(){return 0},getY(){return 0},getEnergy(){return 100},getWater(){return 5}};await assert.rejects(runProgram('repeat 1000:\n    move()',api,{maxInstructions:20}),/Лимит инструкций/)});
+test('plants and matures crop',()=>{const w=new World({width:1,height:1});assert.equal(w.plant(0,0,'carrot'),true);for(let i=0;i<30;i++)w.tick();assert.equal(w.get(0,0).crop.ready,true);assert.equal(w.harvest(0,0).amount,2)});
+test('robot moves and spends energy',()=>{const w=new World({width:3,height:3}),r=new Robot({x:1,y:1});assert.equal(r.move(w),true);assert.equal(r.x,2);assert.equal(r.energy,99)});
