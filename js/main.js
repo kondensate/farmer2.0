@@ -1,13 +1,359 @@
-import {CONFIG,CROPS,PROGRAMS} from './config.js';import {Game} from './game/Game.js';import {Renderer} from './ui/Renderer.js';import {SaveManager} from './save/SaveManager.js';import {runProgram} from './programming/Interpreter.js';
-const $=id=>document.getElementById(id);let game;try{const saved=SaveManager.load();game=saved?Game.load(saved):new Game()}catch{game=new Game()}const canvas=$('worldCanvas'),renderer=new Renderer(canvas,game);let aborter=null,delay=700,toastTimer;
-function notify(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2100)}function log(msg,type=''){const p=document.createElement('p');p.textContent='› '+msg;if(type)p.className=type;$('consoleOutput').append(p);$('consoleOutput').scrollTop=$('consoleOutput').scrollHeight}
-function update(){$('dayValue').textContent=game.day;$('moneyValue').textContent=game.money;$('energyValue').textContent=game.robot.energy+'%';$('xpValue').textContent=game.xp;$('harvestedValue').textContent=game.harvested;$('warehouseValue').textContent=Object.values(game.inventory).reduce((a,b)=>a+b,0);$('robotWorkValue').textContent=game.workCount;$('worldMessage').textContent=game.lastMessage;$('worldClock').textContent='ДЕНЬ '+game.day+' · '+String(Math.floor(game.minute/60)).padStart(2,'0')+':'+String(game.minute%60).padStart(2,'0');$('robotList').innerHTML='<div class="robot-entry"><b>'+game.robot.name+'</b><small>Уровень '+game.robot.level+' · '+game.robot.energy+' EN</small></div>';renderer.draw()}
-function api(){return{move:()=>{if(!game.robot.move(game.world))throw Error('Движение невозможно: край карты или нет энергии');game.lastMessage='Робот переместился на '+game.robot.x+', '+game.robot.y;update()},turnLeft:()=>{game.robot.turnLeft();update()},turnRight:()=>{game.robot.turnRight();update()},plant:n=>{game.action('plant',n);update()},harvest:()=>{game.action('harvest');update()},water:()=>{game.action('water');update()},fertilize:()=>{game.action('fertilize');update()},wait:()=>{},canHarvest:()=>!!game.world.get(game.robot.x,game.robot.y)?.crop?.ready,getX:()=>game.robot.x,getY:()=>game.robot.y,getEnergy:()=>game.robot.energy,getWater:()=>game.world.get(game.robot.x,game.robot.y)?.moisture||0,print:s=>log(String(s)),setLine:n=>$('lineLabel').textContent='строка '+n}}
-async function start(){if(game.running)return;aborter=new AbortController();game.running=true;$('runButton').disabled=true;$('pauseButton').disabled=false;$('stopButton').disabled=false;$('executionLabel').textContent='Программа выполняется';log('Запуск программы…');update();try{const result=await runProgram($('codeEditor').value,api(),{signal:aborter.signal,maxInstructions:CONFIG.maxInstructions,delay,onStep:line=>$('lineLabel').textContent='строка '+line});log('Готово. Инструкций: '+result.steps,'success')}catch(e){log((e.line?'Строка '+e.line+': ':'')+e.message,'error');$('executionLabel').textContent='Ошибка выполнения'}finally{game.running=false;aborter=null;$('runButton').disabled=false;$('pauseButton').disabled=true;$('stopButton').disabled=true;if($('executionLabel').textContent!=='Ошибка выполнения')$('executionLabel').textContent='Ожидание запуска';update();try{SaveManager.save(game)}catch{}}}
-$('runButton').onclick=start;$('stopButton').onclick=()=>aborter?.abort();$('pauseButton').onclick=()=>notify('Нажми ■, чтобы остановить программу.');$('speedSelect').onchange=e=>delay=+e.target.value;$('codeEditor').value=PROGRAMS.starter;
-function lines(){const n=$('codeEditor').value.split('\n').length;$('lineNumbers').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}$('codeEditor').addEventListener('input',lines);$('codeEditor').addEventListener('scroll',()=>$('lineNumbers').scrollTop=$('codeEditor').scrollTop);$('codeEditor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();e.target.setRangeText('    ',e.target.selectionStart,e.target.selectionEnd,'end');lines()}if(e.key==='Enter'){const t=e.target,s=t.selectionStart,prev=t.value.slice(0,s).split('\n').pop(),indent=prev.match(/^\s*/)[0]+(prev.trim().endsWith(':')?'    ':'');e.preventDefault();t.setRangeText('\n'+indent,s,t.selectionEnd,'end');lines()}});
-$('programSelect').onchange=e=>{$('codeEditor').value=PROGRAMS[e.target.value];lines()};document.querySelectorAll('[data-insert]').forEach(b=>b.onclick=()=>{const t=$('codeEditor');t.setRangeText(b.dataset.insert+'\n',t.selectionStart,t.selectionEnd,'end');t.focus();lines()});$('clearConsole').onclick=()=>$('consoleOutput').replaceChildren();$('saveButton').onclick=()=>{SaveManager.save(game);notify('Игра сохранена')};$('timeToggle').onclick=()=>{game.paused=!game.paused;$('timeToggle').textContent=game.paused?'▶ Продолжить':'Ⅱ Пауза';notify(game.paused?'Время остановлено':'Время запущено')};$('zoomIn').onclick=()=>{renderer.zoom=Math.min(1.7,renderer.zoom+.1);$('zoomLabel').textContent=Math.round(renderer.zoom*100)+'%';renderer.draw()};$('zoomOut').onclick=()=>{renderer.zoom=Math.max(.6,renderer.zoom-.1);$('zoomLabel').textContent=Math.round(renderer.zoom*100)+'%';renderer.draw()};canvas.onpointerdown=e=>{const cell=renderer.cellAt(e.clientX,e.clientY);if(cell){renderer.selected=cell;$('coords').textContent='X: '+cell.x+' · Y: '+cell.y;const t=game.world.get(cell.x,cell.y);$('worldMessage').textContent=t.crop?CROPS[t.crop.type].name+' · '+(t.crop.ready?'готово':Math.floor(t.crop.progress/CROPS[t.crop.type].growth*100)+'% роста'):'Почва · влажность '+t.moisture;renderer.draw()}};
-let last=0;function frame(ts){if(ts-last>CONFIG.tickMs){game.tick();last=ts;update()}requestAnimationFrame(frame)}requestAnimationFrame(frame);setInterval(()=>{try{SaveManager.save(game)}catch{}},CONFIG.autosaveMs);document.getElementById('mobileMenu')?.addEventListener('click',()=>$('mobileMenu').closest('.workspace').querySelector('.sidebar').classList.toggle('mobile-open'));
-const modal=$('modal');$('modalClose').onclick=()=>modal.close();function showModal(title,html){$('modalTitle').textContent=title;$('modalContent').innerHTML=html;modal.showModal()}
-$('helpButton').onclick=()=>{showModal('Язык робота',`<p>Пиши команды сверху вниз. Отступ — четыре пробела.</p><div class="modal-item"><b>move()</b>Шаг вперёд</div><div class="modal-item"><b>turn_left() / turn_right()</b>Повороты</div><div class="modal-item"><b>plant('carrot') / harvest()</b>Посадка и сбор</div><div class="modal-item"><b>water() / fertilize()</b>Уход за почвой</div><div class="modal-item"><b>repeat 4:</b>Повторить вложенный блок</div><div class="modal-item"><b>if can_harvest():</b>Проверить урожай</div><button id="exportSave">Экспорт JSON</button><button id="importSave">Импорт JSON</button><input id="saveFile" type="file" accept="application/json" hidden>`);$('exportSave').onclick=()=>SaveManager.export(game);$('importSave').onclick=()=>$('saveFile').click();$('saveFile').onchange=async e=>{try{game=Game.load(await SaveManager.import(e.target.files[0]));renderer.game=game;update();notify('Сохранение импортировано');modal.close()}catch(err){notify(err.message)}}};
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));const tab=b.dataset.tab;if(tab==='shop'){showModal('Магазин семян',Object.entries(CROPS).filter(([id])=>game.unlocked.includes(id)).map(([id,c])=>'<div class="modal-item"><b>'+c.name+'</b>Семена: '+c.seed+' мон. · урожай: '+c.sell+' мон. <button data-buy="'+id+'">Купить ×5</button></div>').join(''));document.querySelectorAll('[data-buy]').forEach(x=>x.onclick=()=>{try{game.buySeed(x.dataset.buy,5);update();notify('Семена куплены')}catch(e){notify(e.message)}})}else if(tab==='inventory'){showModal('Склад',Object.entries(game.inventory).map(([k,v])=>'<div class="modal-item"><b>'+k+'</b>В наличии: '+v+' шт. <button data-sell="'+k+'">Продать всё</button></div>').join('')||'<p>Склад пока пуст. Вырасти и собери первый урожай.</p>');document.querySelectorAll('[data-sell]').forEach(x=>x.onclick=()=>{try{game.sell(x.dataset.sell,game.inventory[x.dataset.sell]);update();modal.close();notify('Урожай продан')}catch(e){notify(e.message)}})}else if(tab==='research')showModal('Исследования','<p>Опыт за сбор урожая: <b>'+game.xp+' XP</b>.</p><p>Дерево исследований запланировано следующим этапом разработки.</p>');else showModal('Роботы','<div class="modal-item"><b>Farmer Bot · уровень '+game.robot.level+'</b>Координаты: '+game.robot.x+', '+game.robot.y+' · энергия: '+game.robot.energy+'%</div>')});lines();update();game.events.on('change',update);
+import { FarmSimulation } from './game/FarmSimulation.js';
+import { WorldScene } from './scene/WorldScene.js';
+import { TinyPythonEngine } from './programming/TinyPython.js';
+import { CodeEditor } from './ui/CodeEditor.js';
+import { SaveManager } from './save/SaveManager.js';
+
+const STARTER_CODE = String.raw`for row in range(get_world_size()):
+    for col in range(get_world_size() - 1):
+        if can_harvest():
+            harvest()
+        if get_ground_type() == Grounds.Grassland:
+            till()
+        if get_entity_type() == Entities.None:
+            plant(Entities.Carrot)
+        if row % 2 == 0:
+            move(East)
+        else:
+            move(West)
+    if can_harvest():
+        harvest()
+    if get_ground_type() == Grounds.Grassland:
+        till()
+    if get_entity_type() == Entities.None:
+        plant(Entities.Carrot)
+    if row < get_world_size() - 1:
+        move(South)`;
+
+const $ = id => document.getElementById(id);
+const saveManager = new SaveManager();
+const saved = saveManager.load();
+const simulation = new FarmSimulation(saved && saved.simulation);
+const engine = new TinyPythonEngine(simulation);
+const initialCode = saved && saved.code ? saved.code : STARTER_CODE;
+const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialCode);
+
+let scene = null;
+let running = false;
+let paused = false;
+let runToken = 0;
+let selected = { x: 0, y: 0 };
+let messages = [];
+let lastSync = 0;
+let lastHud = 0;
+
+try {
+  scene = new WorldScene($('worldViewport'), simulation, (x, y, cell) => {
+    selected = { x, y };
+    updateTileInspector(cell);
+  });
+} catch (error) {
+  console.error(error);
+  $('worldViewport').innerHTML = '<div style="position:absolute;inset:30% 10%;text-align:center;color:#28383e;font:12px monospace">3D VIEW UNAVAILABLE<br><br>WebGL or the Three.js CDN could not be initialized.</div>';
+  $('droneStatus').textContent = '3D VIEW UNAVAILABLE';
+}
+
+function delay(ms) {
+  return new Promise(resolve => window.setTimeout(resolve, ms));
+}
+
+function clockText() {
+  const hour = Math.floor(simulation.minutes / 60) % 24;
+  const minute = Math.floor(simulation.minutes % 60);
+  return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+}
+
+function renderResources() {
+  const resources = [
+    ['🌾', 'wheat'], ['🥕', 'carrot'], ['🪵', 'wood'],
+    ['🌿', 'hay'], ['🎃', 'pumpkin'], ['🌱', 'seeds']
+  ];
+  $('resourceBar').innerHTML = resources.map(([icon, key]) =>
+    '<div class="resource-pill" title="' + key + '"><span class="resource-icon">' + icon +
+    '</span><span class="resource-value">' + Number(simulation.inventory[key] || 0).toLocaleString('en-US') + '</span></div>'
+  ).join('');
+}
+
+function updateTileInspector(cell = simulation.grid[selected.y][selected.x]) {
+  const crop = cell && cell.crop;
+  $('tileName').textContent = 'X: ' + selected.x + ' · Y: ' + selected.y;
+  $('tileDetails').textContent = crop
+    ? crop.type[0].toUpperCase() + crop.type.slice(1) + ' · ' + Math.round(crop.growth * 100) + '%'
+    : (cell && cell.ground === 'soil' ? 'Prepared soil' : 'Grassland');
+}
+
+function refreshHUD() {
+  renderResources();
+  $('dayValue').textContent = 'DAY ' + String(simulation.day).padStart(2, '0');
+  $('clockValue').textContent = clockText();
+  $('dronePosition').textContent = 'X ' + simulation.robot.x + ' · Y ' + simulation.robot.y;
+  $('droneStatus').textContent = running ? (paused ? 'DRONE PAUSED' : 'DRONE EXECUTING') : 'DRONE ONLINE';
+  $('droneStatus').style.color = running ? (paused ? '#9a753d' : '#536f39') : '';
+  updateTileInspector();
+}
+
+function addConsole(message, type = 'system') {
+  messages.push({ message, type });
+  if (messages.length > 100) messages = messages.slice(-100);
+  $('consoleOutput').innerHTML = messages.map(item =>
+    '<p class="console-' + item.type + '">' + escapeHtml(item.message) + '</p>'
+  ).join('');
+  $('consoleOutput').scrollTop = $('consoleOutput').scrollHeight;
+  $('consoleCount').textContent = messages.length + ' messages';
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function clearConsole() {
+  messages = [];
+  $('consoleOutput').innerHTML = '';
+  $('consoleCount').textContent = '0 messages';
+}
+
+let toastTimer = 0;
+function toast(message) {
+  const node = $('toast');
+  node.textContent = message;
+  node.classList.add('visible');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => node.classList.remove('visible'), 2300);
+}
+
+function persist(showToast = false) {
+  const ok = saveManager.save({ simulation: simulation.getState(), code: editor.getValue() });
+  $('fileState').textContent = ok ? '●' : '!';
+  $('fileState').style.color = ok ? '#a6c45f' : '#e58d69';
+  if (showToast) toast(ok ? 'Farm saved to this browser.' : 'Could not save. Storage may be full.');
+  return ok;
+}
+
+function setExecutionState(state) {
+  $('executionState').textContent = state;
+  $('runButton').disabled = running;
+  $('stopButton').style.opacity = running ? '1' : '.45';
+  $('pauseButton').style.opacity = running ? '1' : '.45';
+  $('pauseButton').textContent = paused ? '▶' : 'Ⅱ';
+  $('runButton').innerHTML = running ? '<span>●</span> RUNNING' : '<span>▶</span> EXECUTE';
+}
+
+async function startProgram() {
+  if (running) return;
+  const code = editor.getValue();
+  try {
+    engine.compile(code);
+  } catch (error) {
+    addConsole('Syntax error: ' + error.message, 'error');
+    $('executionState').textContent = 'SYNTAX ERROR';
+    return;
+  }
+  runToken += 1;
+  const token = runToken;
+  const iterator = engine.run(code);
+  running = true;
+  paused = false;
+  setExecutionState('EXECUTING');
+  $('progressBar').style.width = '0%';
+  addConsole('Program started.', 'success');
+
+  try {
+    while (running && token === runToken) {
+      if (paused) {
+        await delay(65);
+        continue;
+      }
+      const result = iterator.next();
+      if (result.done) break;
+      const instruction = result.value;
+      $('lineLabel').textContent = 'LINE ' + instruction.line;
+      if (instruction.type === 'log') {
+        addConsole(instruction.message, 'system');
+        continue;
+      }
+      try {
+        const message = simulation.executeAction(instruction.name, instruction.args);
+        const isMove = instruction.name === 'move';
+        if (instruction.name === 'clear') clearConsole();
+        else if (!isMove || simulation.actions % 7 === 0) addConsole(message, 'system');
+        if (isMove) {
+          selected = { x: simulation.robot.x, y: simulation.robot.y };
+          if (scene) scene.setSelection(selected.x, selected.y);
+        }
+        if (scene) scene.syncFromSimulation();
+        $('progressBar').style.width = ((simulation.actions % (simulation.size * simulation.size)) / (simulation.size * simulation.size) * 100) + '%';
+        refreshHUD();
+        persist(false);
+      } catch (error) {
+        addConsole('Runtime error: ' + error.message, 'error');
+        $('executionState').textContent = 'RUNTIME ERROR';
+        break;
+      }
+      const speed = Number($('speedSelect').value) || 350;
+      await delay(simulation.research.turbo ? Math.max(25, speed * 0.78) : speed);
+    }
+    if (running && token === runToken) {
+      $('executionState').textContent = 'COMPLETE';
+      addConsole('Program finished.', 'success');
+    }
+  } catch (error) {
+    console.error(error);
+    $('executionState').textContent = 'RUNTIME ERROR';
+    addConsole(error.message, 'error');
+  } finally {
+    if (token === runToken) {
+      running = false;
+      paused = false;
+      setExecutionState($('executionState').textContent === 'RUNTIME ERROR' || $('executionState').textContent === 'SYNTAX ERROR' ? 'ERROR' : $('executionState').textContent === 'COMPLETE' ? 'COMPLETE' : 'STOPPED');
+      refreshHUD();
+      persist(false);
+    }
+  }
+}
+
+function pauseProgram() {
+  if (!running) return;
+  paused = !paused;
+  setExecutionState(paused ? 'PAUSED' : 'EXECUTING');
+  addConsole(paused ? 'Execution paused.' : 'Execution resumed.', 'system');
+}
+
+function stopProgram() {
+  if (!running) return;
+  runToken += 1;
+  running = false;
+  paused = false;
+  setExecutionState('STOPPED');
+  addConsole('Program stopped by user.', 'system');
+  persist(false);
+}
+
+function openModal(title, eyebrow, html) {
+  $('modalTitle').textContent = title;
+  $('modalEyebrow').textContent = eyebrow;
+  $('modalContent').innerHTML = html;
+  $('modalBackdrop').hidden = false;
+}
+
+function closeModal() {
+  $('modalBackdrop').hidden = true;
+}
+
+function costText(cost) {
+  const icons = { carrot: '🥕', wheat: '🌾', wood: '🪵', hay: '🌿', pumpkin: '🎃' };
+  return Object.entries(cost).map(([key, amount]) => (icons[key] || '') + ' ' + amount + ' ' + key).join('　');
+}
+
+function showResearch() {
+  const items = simulation.researchList();
+  const html = '<div class="research-list">' + items.map(item => {
+    const owned = simulation.research[item.id];
+    const canAfford = Object.entries(item.cost).every(([key, amount]) => (simulation.inventory[key] || 0) >= amount);
+    return '<article class="research-item"><div class="research-icon">' + item.icon + '</div><div class="research-copy"><b>' + item.title + (owned ? ' ✓' : '') + '</b><p>' + item.description + '</p><div class="research-cost">' + costText(item.cost) + '</div></div><button class="unlock-button" data-unlock="' + item.id + '" ' + (owned || !canAfford ? 'disabled' : '') + '>' + (owned ? 'UNLOCKED' : 'UNLOCK') + '</button></article>';
+  }).join('') + '</div>';
+  openModal('Technology', 'RESEARCH & DEVELOPMENT', html);
+}
+
+function showHelp() {
+  const commands = [
+    ['move(North)', 'Move one tile in a cardinal direction.'],
+    ['till()', 'Prepare grassland for planting.'],
+    ['plant(Entities.Carrot)', 'Plant a crop on prepared soil.'],
+    ['harvest()', 'Collect a fully grown crop.'],
+    ['can_harvest()', 'Returns True when a crop is ready.'],
+    ['get_pos_x() / get_pos_y()', 'Read the drone coordinates.'],
+    ['get_world_size()', 'Read the current farm width.'],
+    ['get_entity_type()', 'Read the crop on the current tile.'],
+    ['get_ground_type()', 'Returns Grounds.Soil or Grounds.Grassland.'],
+    ['water() / fertilize()', 'Speed up crop growth.']
+  ];
+  openModal('Programming guide', 'FARM OS LANGUAGE REFERENCE', '<div class="help-grid">' + commands.map(([code, description]) =>
+    '<div class="help-command"><code>' + code + '</code><p>' + description + '</p></div>'
+  ).join('') + '</div><p style="color:#9ba99a;font:10px/1.6 var(--mono);margin:14px 0 0">Supported syntax: variables, arithmetic, comparisons, if / elif / else, while, for x in range(n), and logical operators. Use four spaces for indentation.</p>');
+}
+
+function showSettings() {
+  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.0 · 3D PREVIEW</b></div>');
+  $('exportSave').addEventListener('click', () => {
+    const data = JSON.stringify({ simulation: simulation.getState(), code: editor.getValue() }, null, 2);
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'farm-automation-save.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast('Save file exported.');
+  });
+  $('resetSave').addEventListener('click', () => {
+    saveManager.clear();
+    window.location.reload();
+  });
+}
+
+$('runButton').addEventListener('click', startProgram);
+$('pauseButton').addEventListener('click', pauseProgram);
+$('stopButton').addEventListener('click', stopProgram);
+$('saveButton').addEventListener('click', () => persist(true));
+$('researchButton').addEventListener('click', showResearch);
+$('helpButton').addEventListener('click', showHelp);
+$('settingsButton').addEventListener('click', showSettings);
+$('modalClose').addEventListener('click', closeModal);
+$('modalBackdrop').addEventListener('click', event => { if (event.target === $('modalBackdrop')) closeModal(); });
+$('clearConsole').addEventListener('click', clearConsole);
+$('consoleToggle').addEventListener('click', () => $('consoleOutput').parentElement.classList.toggle('collapsed'));
+$('zoomIn').addEventListener('click', () => scene && scene.zoom(0.13));
+$('zoomOut').addEventListener('click', () => scene && scene.zoom(-0.13));
+$('cameraHome').addEventListener('click', () => scene && scene.home());
+$('closeButton').addEventListener('click', () => { $('editorWindow').classList.add('is-hidden'); document.body.classList.add('editor-hidden'); });
+$('restoreEditor').addEventListener('click', () => { $('editorWindow').classList.remove('is-hidden'); document.body.classList.remove('editor-hidden'); });
+$('minimizeButton').addEventListener('click', () => $('editorWindow').classList.toggle('is-minimized'));
+$('editorWindow').addEventListener('click', event => {
+  const button = event.target.closest('[data-insert]');
+  if (button) editor.insert(button.dataset.insert);
+});
+$('modalContent').addEventListener('click', event => {
+  const button = event.target.closest('[data-unlock]');
+  if (!button) return;
+  try {
+    const message = simulation.unlock(button.dataset.unlock);
+    addConsole(message, 'success');
+    if (button.dataset.unlock === 'expanded' && scene) scene.rebuild();
+    refreshHUD();
+    persist(false);
+    showResearch();
+    toast(message);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+$('codeEditor').addEventListener('input', () => { $('fileState').textContent = '●'; $('fileState').style.color = '#d7b86c'; });
+$('codeEditor').addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    startProgram();
+  }
+});
+window.addEventListener('beforeunload', () => persist(false));
+
+let lastFrame = performance.now();
+function gameTick(now) {
+  const delta = Math.min(100, now - lastFrame);
+  lastFrame = now;
+  simulation.update(delta);
+  if (now - lastSync > 650) {
+    if (scene) scene.syncFromSimulation();
+    lastSync = now;
+  }
+  if (now - lastHud > 350) {
+    refreshHUD();
+    lastHud = now;
+  }
+  requestAnimationFrame(gameTick);
+}
+requestAnimationFrame(gameTick);
+window.setInterval(() => persist(false), 12000);
+
+setExecutionState('READY');
+refreshHUD();
+addConsole('Farm OS initialized. 3D drone online.', 'success');
+if (saved) addConsole('Local farm save restored.', 'system');

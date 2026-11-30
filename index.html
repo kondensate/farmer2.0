@@ -1,2 +1,116 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FARM AUTOMATION</title><link rel="stylesheet" href="./css/main.css"></head><body><div class="app-shell"><header class="topbar"><a class="brand" href="#">✳ FARM AUTOMATION <small>ROBOTIC AGRICULTURE LAB</small></a><div class="top-stats"><b>ДЕНЬ <span id="dayValue">1</span></b><b>МОНЕТЫ <span id="moneyValue">120</span></b><b>ЭНЕРГИЯ <span id="energyValue">100%</span></b><b>ОПЫТ <span id="xpValue">0</span></b></div></header><main class="workspace"><aside class="sidebar panel"><h3>УПРАВЛЕНИЕ</h3><button data-tab="robots">▣ Роботы</button><button data-tab="inventory">▤ Инвентарь</button><button data-tab="shop">⌂ Магазин</button><button data-tab="research">⌘ Исследования</button><hr><h3>ВАША КОМАНДА</h3><div id="robotList"></div><p class="muted">● Автосохранение включено</p></aside><section class="world-column"><div class="world-toolbar panel"><div><small>СЕКТОР 01 / СТАРТОВАЯ ДОЛИНА</small><h1>Моя ферма</h1></div><div><button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button><button id="timeToggle">Ⅱ Пауза</button><button id="saveButton">Сохранить</button></div></div><div class="world-frame panel"><div class="world-legend">■ Почва　● Урожай　▣ Робот <span id="coords">X: 0 · Y: 0</span></div><div class="canvas-wrap"><canvas id="worldCanvas"></canvas><span class="canvas-hint">ВЫБЕРИ КЛЕТКУ ИЛИ ЗАПУСТИ ПРОГРАММУ</span></div><div class="world-footer"><span id="worldMessage">Ферма готова к работе.</span><span id="worldClock">ДЕНЬ 1 · 08:00</span></div></div><div class="bottom-cards"><div class="panel">СОБРАНО <b id="harvestedValue">0</b> шт.</div><div class="panel">СКЛАД <b id="warehouseValue">0</b> шт.</div><div class="panel">КОМАНДЫ <b id="robotWorkValue">0</b></div></div></section><aside class="editor-column panel"><div class="editor-header"><div><small>AUTOMATION CONSOLE</small><h2>Редактор программ</h2></div><button id="helpButton">?</button></div><label>ПРОГРАММА <select id="programSelect"><option value="starter">Первая посадка</option><option value="harvest">Сбор урожая</option><option value="loop">Цикл фермы</option><option value="custom">Моя программа</option></select></label><div class="editor-wrap"><pre id="lineNumbers">1</pre><textarea id="codeEditor" spellcheck="false" autocapitalize="off"></textarea></div><div class="editor-controls"><button id="runButton">▶ Запустить</button><button id="pauseButton" disabled>Ⅱ</button><button id="stopButton" disabled>■</button><select id="speedSelect"><option value="700">1×</option><option value="350">2×</option><option value="120">5×</option></select></div><p id="executionLabel">Ожидание запуска <span id="lineLabel">строка —</span></p><div class="console-section"><b>КОНСОЛЬ</b> <button id="clearConsole">ОЧИСТИТЬ</button><div id="consoleOutput"><p>Система готова.</p></div></div><div class="command-chips"><button data-insert="move()">move()</button><button data-insert="turn_left()">turn_left()</button><button data-insert="plant('carrot')">plant('carrot')</button><button data-insert="harvest()">harvest()</button><button data-insert="water()">water()</button><button data-insert="can_harvest()">can_harvest()</button></div><p class="muted">Подсказка: repeat 4: повторяет действия.</p></aside></main><footer>FARM AUTOMATION v0.1.0 · ЛОКАЛЬНОЕ СОХРАНЕНИЕ</footer></div><dialog id="modal"><h2 id="modalTitle"></h2><button id="modalClose">×</button><div id="modalContent"></div></dialog><div id="toast"></div><script type="module" src="./js/main.js"></script></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8da3ae">
+  <meta name="description" content="FARM AUTOMATION — программируй дрон, выращивай урожай и автоматизируй ферму.">
+  <title>FARM AUTOMATION — Drone Farming</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="./css/main.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="game-shell">
+    <section class="world-stage" aria-label="Игровой мир">
+      <div id="worldViewport" class="world-viewport"></div>
+      <div class="sky-vignette"></div>
+
+      <header class="top-hud">
+        <a class="brand" href="#" aria-label="Farm Automation">
+          <span class="brand-mark">✳</span>
+          <span class="brand-name">FARM AUTOMATION<small>DRONE FARMING SYSTEM</small></span>
+        </a>
+        <div class="resource-strip" id="resourceBar" aria-live="polite"></div>
+        <div class="top-actions">
+          <button class="hud-button" id="researchButton"><span>＋</span> Unlocks</button>
+          <button class="icon-button" id="saveButton" title="Сохранить">▣</button>
+          <button class="icon-button" id="settingsButton" title="Настройки">⚙</button>
+        </div>
+      </header>
+
+      <div class="world-label">
+        <span class="eyebrow">SECTOR 01</span>
+        <strong>Meadow</strong>
+        <span class="world-subtitle">AUTONOMOUS AGRICULTURE ZONE</span>
+      </div>
+
+      <div class="world-controls">
+        <button id="cameraHome" title="Вернуть камеру">⌖</button>
+        <button id="zoomOut" title="Отдалить">−</button>
+        <button id="zoomIn" title="Приблизить">＋</button>
+      </div>
+
+      <div class="tile-inspector" id="tileInspector">
+        <span class="inspector-dot"></span>
+        <div><small>SELECTED TILE</small><b id="tileName">X: 0 · Y: 0</b></div>
+        <span id="tileDetails">Grassland</span>
+      </div>
+
+      <div class="bottom-hud">
+        <div class="drone-status"><span class="status-light"></span><b id="droneStatus">DRONE ONLINE</b><span id="dronePosition">X 0 · Y 0</span></div>
+        <div class="world-time"><span id="dayValue">DAY 01</span><i></i><span id="clockValue">08:00</span></div>
+        <div class="hint">DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM</div>
+      </div>
+    </section>
+
+    <section class="code-window" id="editorWindow" aria-label="Редактор программ">
+      <div class="window-titlebar">
+        <div class="window-controls"><button id="stopButton" class="stop-control" title="Остановить">■</button><button id="pauseButton" class="pause-control" title="Пауза">Ⅱ</button></div>
+        <div class="window-file"><span class="file-icon">▤</span><span id="fileName">main.py</span><span class="file-state" id="fileState">●</span></div>
+        <div class="window-actions"><button id="helpButton" title="Справка">?</button><button id="minimizeButton" title="Свернуть">−</button><button id="closeButton" title="Скрыть">×</button></div>
+      </div>
+
+      <div class="editor-toolbar">
+        <div class="toolbar-left"><span class="editor-led"></span><span>PYTHON CONSOLE</span><span class="version-tag">FARM OS 1.0</span></div>
+        <div class="toolbar-right"><label for="speedSelect">SPEED</label><select id="speedSelect"><option value="650">1×</option><option value="320">2×</option><option value="130">5×</option><option value="45">10×</option></select></div>
+      </div>
+
+      <div class="editor-body" id="editorBody">
+        <div class="code-gutter" id="lineNumbers">1</div>
+        <div class="code-stack">
+          <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
+          <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код программы"></textarea>
+        </div>
+      </div>
+
+      <div class="execution-strip">
+        <button id="runButton" class="run-button"><span>▶</span> EXECUTE</button>
+        <div class="execution-info"><span id="executionState">READY</span><span id="lineLabel">LINE —</span></div>
+        <div class="execution-progress"><span id="progressBar"></span></div>
+      </div>
+
+      <div class="console-panel">
+        <div class="console-head"><b>OUTPUT</b><span id="consoleCount">0 messages</span><button id="clearConsole">CLEAR</button><button id="consoleToggle">⌄</button></div>
+        <div id="consoleOutput" class="console-output"><p class="console-system">Farm OS initialized. Drone is ready.</p></div>
+      </div>
+
+      <div class="command-tray">
+        <span>INSERT</span>
+        <button data-insert="move(North)">move()</button>
+        <button data-insert="harvest()">harvest()</button>
+        <button data-insert="till()">till()</button>
+        <button data-insert="plant(Entities.Carrot)">plant()</button>
+        <button data-insert="can_harvest()">can_harvest()</button>
+      </div>
+    </section>
+
+    <button class="restore-editor" id="restoreEditor">▤ OPEN CODE</button>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="modal-backdrop" id="modalBackdrop" hidden>
+      <section class="modal-window" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <header><div><small id="modalEyebrow">FARM OS DATABASE</small><h2 id="modalTitle">Unlocks</h2></div><button id="modalClose">×</button></header>
+        <div id="modalContent" class="modal-content"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

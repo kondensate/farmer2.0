@@ -31,7 +31,7 @@ test('aborts a running program',async()=>{
 });
 test('plants and matures crop',()=>{
  const world=new World({width:1,height:1});assert.equal(world.plant(0,0,'carrot'),true);
- for(let i=0;i<30;i++)world.tick();assert.equal(world.get(0,0).crop.ready,true);
+ for(let i=0;i<30;i++){world.water(0,0);world.tick();}assert.equal(world.get(0,0).crop.ready,true);
  assert.equal(world.harvest(0,0).amount,2);
 });
 test('robot moves and spends energy',()=>{

@@ -1,42 +1,82 @@
-# FARM AUTOMATION
+# FARM AUTOMATION — 3D Drone Farming
 
-Браузерная игра об автоматизации фермы с программируемым роботом. Реализация на HTML, CSS и Vanilla JavaScript ES modules. Игровая логика выполняется локально в браузере.
+An original browser-based programming/farming game inspired by the visual language and automation loop of The Farmer Was Replaced. The project uses its own low-poly 3D models, code, UI, and implementation; it does not contain the original game's assets.
 
-## Локальный запуск
-Из-за ES modules открой проект через статический сервер:
+## Play
 
-```bash
-python3 -m http.server 8000
-```
+Open index.html through a local static server or publish the repository with GitHub Pages.
 
-Открой http://localhost:8000.
+The 3D renderer and camera controls load from the Three.js CDN, so the first launch requires an internet connection.
 
-## GitHub Pages
-1. Загрузи содержимое проекта в корень репозитория.
-2. Открой Settings → Pages.
-3. Выбери Deploy from a branch, ветку main и папку /(root).
-4. Нажми Save. Страница появится по адресу https://<пользователь>.github.io/<репозиторий>/.
-Все пути относительные — игра рассчитана на публикацию из подпапки.
+## Local run
 
-## Управление
-Выбери программу и нажми Запустить. Поддерживаемые команды: move(), turn_left(), turn_right(), plant('carrot'), harvest(), water(), fertilize(), wait(), can_harvest(), get_pos_x(), get_pos_y(), get_energy(), get_water(), print(). Блоки repeat N:, if can_harvest():, else:. Отступ — четыре пробела.
+    python -m http.server 8080
 
-Клик по клетке показывает состояние почвы/растения. Магазин и склад доступны слева. Сохранение автоматическое, экспорт и импорт JSON — в справке редактора.
+Then visit http://localhost:8080.
 
-## Тесты
-Node.js 18+: `node --test tests/*.test.js`
+## Current gameplay
 
-## Архитектура
-- js/game — состояние и правила игры
-- js/world — сетка и рост культур
-- js/robot — робот и энергия
-- js/programming — безопасный интерпретатор ограниченного языка
-- js/save — локальные сохранения
-- js/ui — Canvas-рендерер
-- tests — тесты ядра
+- Low-poly 3D floating farm made from wooden framed plots, soil, crops, rocks, and a hovering animated drone.
+- Orbit camera, zoom, home view, tile selection, and a responsive code window.
+- Python-like command language with variables, arithmetic, comparisons, if / elif / else, while, and for ... in range(...).
+- Safe expression parser and interpreter. No eval() or new Function() is used.
+- Drone commands: move, turn_left, turn_right, till, plant, harvest, water, and fertilize.
+- World queries: get_pos_x, get_pos_y, get_world_size, get_ground_type, get_entity_type, can_harvest, and num_items.
+- Crops: carrots, wheat, pumpkins, trees, potatoes, and grass.
+- Research unlocks, farm expansion, resource inventory, growth simulation, local saves, and JSON export.
+- A starter automation script that sweeps the field in a serpentine pattern.
 
-## Обновление
-Измени файлы и отправь commit в main. GitHub Pages опубликует обновление автоматически после включения Pages.
+## Controls
 
-## Лицензия
-MIT. См. LICENSE.
+| Control | Action |
+| --- | --- |
+| Drag on the 3D world | Orbit the camera |
+| Mouse wheel | Zoom |
+| Click a plot | Inspect a tile |
+| EXECUTE / Ctrl+Enter | Run the code |
+| Pause button | Pause or resume |
+| Stop button | Stop |
+| Plus / minus | Zoom |
+| Unlocks | Open research |
+
+## Example program
+
+    for row in range(get_world_size()):
+        for col in range(get_world_size() - 1):
+            if can_harvest():
+                harvest()
+            if get_ground_type() == Grounds.Grassland:
+                till()
+            if get_entity_type() == Entities.None:
+                plant(Entities.Carrot)
+            if row % 2 == 0:
+                move(East)
+            else:
+                move(West)
+        if row < get_world_size() - 1:
+            move(South)
+
+The language is intentionally a safe subset rather than CPython. It currently does not implement user-defined functions, lists, indexing, imports, or the full Python standard library.
+
+## Architecture
+
+- index.html — application shell and import map
+- css/main.css — responsive HUD, editor, and overlays
+- js/main.js — app orchestration, execution loop, HUD, saves
+- js/scene/WorldScene.js — Three.js scene, low-poly assets, drone, camera, picking
+- js/game/FarmSimulation.js — world, crops, resources, research, progression
+- js/programming/TinyPython.js — tokenizer, expression parser, block parser, interpreter
+- js/ui/CodeEditor.js — editor, syntax highlighting, indentation, line numbers
+- js/save/SaveManager.js — browser persistence
+
+## Tests
+
+Run npm test. GitHub Actions also runs the Node.js test suite on pushes and pull requests.
+
+## Publish with GitHub Pages
+
+In repository settings choose Pages → Deploy from a branch → main → /(root). For this 3D rebuild, merge the 3d-rebuild branch into main when it is ready to publish.
+
+## License
+
+MIT for this project code. Third-party dependencies remain subject to their own licenses.

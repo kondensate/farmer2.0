@@ -1,1 +1,33 @@
-const KEY='farm-automation-save-v1';export const SaveManager={save(game){const payload={...game.serialize(),savedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(payload));return payload.savedAt},load(){const raw=localStorage.getItem(KEY);if(!raw)return null;try{return JSON.parse(raw)}catch{localStorage.removeItem(KEY);return null}},export(game){const blob=new Blob([JSON.stringify(game.serialize(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='farm-automation-save.json';a.click();URL.revokeObjectURL(url)},async import(file){const data=JSON.parse(await file.text());if(data.version!==1||!data.world||!data.robot)throw Error('Некорректный файл сохранения');return data}};
+const STORAGE_KEY = 'farm-automation-3d-save-v1';
+
+export class SaveManager {
+  save(payload) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 1,
+        savedAt: new Date().toISOString(),
+        payload
+      }));
+      return true;
+    } catch (error) {
+      console.warn('Save failed', error);
+      return false;
+    }
+  }
+
+  load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.version === 1 ? parsed.payload : null;
+    } catch (error) {
+      console.warn('Save could not be read', error);
+      return null;
+    }
+  }
+
+  clear() {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+}
