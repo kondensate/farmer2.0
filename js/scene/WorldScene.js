@@ -396,7 +396,7 @@ export class WorldScene {
     this.aspect = Math.max(0.4, this.container.clientWidth / Math.max(1, this.container.clientHeight));
     this._fitCamera();
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    const shift = this.aspect > 1.25 ? new THREE.Vector3(2.15, 0, -1.32) : new THREE.Vector3(0, 0, 0);
+    const shift = this.aspect > 1.25 ? new THREE.Vector3(1.3, 0, -0.8) : new THREE.Vector3(0, 0, 0);
     this.controls.target.copy(shift);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
@@ -478,7 +478,7 @@ export class WorldScene {
   }
 
   home() {
-    const shift = this.aspect > 1.25 ? new THREE.Vector3(2.15, 0, -1.32) : new THREE.Vector3(0, 0, 0);
+    const shift = this.aspect > 1.25 ? new THREE.Vector3(1.3, 0, -0.8) : new THREE.Vector3(0, 0, 0);
     this.controls.target.copy(shift);
     this.camera.position.set(10 + shift.x, 13, 15 + shift.z);
     this.camera.zoom = 1;
