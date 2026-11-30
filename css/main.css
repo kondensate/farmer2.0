@@ -199,3 +199,27 @@ body.editor-hidden .restore-editor { display: block; }
   body.editor-hidden .restore-editor { top: 66px; right: 10px; }
   .help-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Phase 2 — market */
+.market-balance { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; padding:12px 14px; border:1px solid #596447; border-radius:4px; background:linear-gradient(120deg,#354632,#2d382e); }
+.market-balance span { color:#b0bd9b; font:8px var(--mono); letter-spacing:.14em; }
+.market-balance b { color:#e4edc9; font:600 13px var(--mono); }
+.market-list { display:flex; flex-direction:column; gap:7px; }
+.market-item { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid #414a3e; border-radius:4px; background:#2b332d; }
+.market-icon { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; border-radius:4px; background:#404e3a; font-size:17px; }
+.market-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
+.market-copy b { color:#dce4d1; font-size:11px; }
+.market-copy small { color:#94a08e; font:8px var(--mono); }
+.market-item .unlock-button { min-width:73px; }
+.market-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:13px; }
+.market-action { padding:9px 11px; border:1px solid #82965a; border-radius:3px; background:#9fbd58; color:#27311f; font:9px var(--mono); }
+.market-action:disabled { opacity:.45; cursor:default; }
+.market-action-secondary { border-color:#58664e; background:#394438; color:#d4dec9; }
+.market-note { margin:12px 0 0; color:#91a08e; font:9px/1.5 var(--mono); }
+@media (max-width:640px) {
+  .market-balance { padding:9px 10px; }
+  .market-actions { display:grid; grid-template-columns:1fr 1fr; }
+  .market-action-secondary { grid-column:1 / -1; }
+  .market-copy small { font-size:7px; }
+}
