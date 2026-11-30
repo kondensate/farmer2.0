@@ -1,43 +1,30 @@
-# FARM AUTOMATION — Project Status
+# Project status — 3D rebuild
 
-Updated: 2026-11-30
+## Current build
 
-## Baseline
-- Repository: kondensate/farmer2.0; default branch: main.
-- Repository was empty before implementation.
-- Deployment target: GitHub Pages from root.
+The 3D rebuild is implemented on branch 3d-rebuild and tracked in pull request #1.
 
-## Milestone 0.1 implemented
-- [x] Browser entry page and responsive desktop/mobile layout.
-- [x] Canvas grid world, tile selection, crop growth stages, robot rendering and zoom controls.
-- [x] Game state, day clock, robot movement/direction/energy, event bus.
-- [x] Catalog data for 15 crops; only carrot and potato initially unlocked.
-- [x] Planting, growth, harvest, watering, fertilizing, seed shop and produce sale.
-- [x] Safe restricted interpreter (no eval / Function), movement/farm commands, repeat and simple if/else, line-aware errors and instruction cap.
-- [x] Starter programs, command insertion, line numbers and indentation helper.
-- [x] localStorage save/load, autosave, JSON import/export.
-- [x] Responsive UI and pointer-based tile selection for touch devices.
-- [x] README, MIT license, initial Node test suite.
-
-## Outstanding work
-- [ ] Interpreter: expressions, boolean composition, `for`, user functions, return values, arrays, robust else-if, real variable support and debugger stepping.
-- [ ] Cooperative pause/resume during execution; currently asynchronous timer stepping on the main thread.
-- [ ] Multiple robot types, individual programs, inventory capacities, upgrades and repair.
-- [ ] Dynamic market, automated selling, equipment/territory purchases and production costs.
-- [ ] Research currency, technology dependency graph and functional unlock effects.
-- [ ] Quests, achievements, tutorial milestones and statistics dashboard.
-- [ ] Rich weather, day/night, soil types, obstacles and map expansion.
-- [ ] Syntax highlighting overlay, full robot detail panel, keyboard shortcuts and accessibility review.
-- [ ] Pinch zoom/pan testing on physical iOS and Android.
-- [ ] Browser QA, automated test run and live GitHub Pages verification.
-- [ ] Original sprite and optional audio assets.
+Implemented:
+- Three.js low-poly scene with a raised wooden farm made from framed plots.
+- Procedural crop meshes for carrots, wheat, pumpkins, trees, potatoes, and grass.
+- Animated quad-rotor drone, soft shadows, orbit controls, zoom, camera reset, and tile picking.
+- Dark floating code editor with line numbers, Python-like syntax coloring, indentation helpers, console, speed selection, run, pause, and stop.
+- Safe, non-eval interpreter with variables, arithmetic, boolean expressions, comparisons, if/elif/else, while, and range loops.
+- Drone commands and farm queries, crop growth, harvesting, planting, watering, fertilizer, inventory, research, expansion, and local saves.
+- Responsive desktop/mobile layout and JSON save export.
+- Node tests and JavaScript syntax checks.
 
 ## Verification
-- [x] Relative local asset paths; no project root-absolute paths.
-- [x] No required runtime services or library dependencies.
-- [ ] Automated tests have not been run in this GitHub-only environment.
-- [ ] Browser rendering and GitHub Pages deployment not verified.
-- [ ] Full completion criteria from the product brief are not yet met.
 
-## Files
-index.html; css/main.css; js/config.js; js/core/EventBus.js; js/world/World.js; js/robot/Robot.js; js/programming/Interpreter.js; js/game/Game.js; js/save/SaveManager.js; js/ui/Renderer.js; js/main.js; tests/core.test.js; README.md; LICENSE; PROJECT_STATUS.md.
+- Latest GitHub Actions checks: PASS.
+- Automated tests cover the farm state, crop actions, drone bounds, interpreter loops, conditionals, arithmetic, unsupported syntax, and the instruction budget.
+- JavaScript syntax checks cover the app, scene, simulation, interpreter, editor, and save manager.
+- A manual browser session and live GitHub Pages deployment have not yet been verified.
+
+## Known limitations
+
+This is an original browser implementation inspired by the look and automation loop of The Farmer Was Replaced; it is not a copy of the proprietary game or its assets.
+
+The language is a safe subset, not full Python. User-defined functions, lists, indexing, imports, exceptions, and the complete original game's command set are not implemented. Research and crop economy are an initial progression layer; more technology tiers, automation tools, and deeper production chains remain future work.
+
+The generated low-poly meshes are procedural primitives rather than externally authored GLTF assets. The game requires WebGL and a network connection for the Three.js CDN on first load. The GitHub Pages URL is not considered live until Pages is enabled for the selected branch.
