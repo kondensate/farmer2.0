@@ -64,8 +64,9 @@ export class WorldScene {
 
   _createScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x91a7b2);
-    this.scene.fog = new THREE.Fog(0x91a7b2, 22, 56);
+    const biome = this.simulation.getBiomeInfo();
+    this.scene.background = new THREE.Color(biome.sky);
+    this.scene.fog = new THREE.Fog(biome.sky, 22, 56);
     this.camera = new THREE.OrthographicCamera(-9, 9, 5.2, -5.2, 0.1, 100);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -100,7 +101,7 @@ export class WorldScene {
   _createFloor() {
     const floor = mesh(
       new THREE.PlaneGeometry(160, 160),
-      material(0x91a7b2, 0.98),
+      (this.floorMaterial = material(this.simulation.getBiomeInfo().floor, 0.98)),
       this.scene,
       0, -0.48, 0
     );
@@ -173,6 +174,10 @@ export class WorldScene {
 
   _createFarm() {
     if (this.farmGroup) this._clearGroup(this.farmGroup);
+    const biome = this.simulation.getBiomeInfo();
+    this.scene.background.setHex(biome.sky);
+    this.scene.fog.color.setHex(biome.sky);
+    if (this.floorMaterial) this.floorMaterial.color.setHex(biome.floor);
     this.farmGroup = new THREE.Group();
     this.scene.add(this.farmGroup);
     this.tiles = [];
@@ -183,13 +188,13 @@ export class WorldScene {
     const width = size * span;
     const center = (size - 1) * span / 2;
 
-    const foundationMaterial = new THREE.MeshStandardMaterial({ color: 0x68452d, map: this.woodTexture, roughness: 0.98, flatShading: true });
+    const foundationMaterial = new THREE.MeshStandardMaterial({ color: biome.foundation, map: this.woodTexture, roughness: 0.98, flatShading: true });
     const foundation = mesh(new THREE.BoxGeometry(width + 0.5, 0.42, width + 0.5), foundationMaterial, this.farmGroup, 0, -0.18, 0);
     foundation.castShadow = true;
     const underLip = mesh(new THREE.BoxGeometry(width + 0.66, 0.12, width + 0.66), material(0x3e3025), this.farmGroup, 0, -0.39, 0);
     underLip.castShadow = false;
 
-    const sideWood = material(0x80512f);
+    const sideWood = material(biome.wood[0]);
     const edge = width / 2 + 0.22;
     for (let i = 0; i < size * 2; i += 1) {
       const offset = -width / 2 + i * 0.52;
@@ -205,8 +210,8 @@ export class WorldScene {
         const group = new THREE.Group();
         group.position.set((x - (size - 1) / 2) * span, 0, (y - (size - 1) / 2) * span);
         this.farmGroup.add(group);
-        const woodMat = new THREE.MeshStandardMaterial({ color: COLORS.wood[Math.floor(seeded(x + y * size, 1) * COLORS.wood.length)], map: this.woodTexture, roughness: 0.98, flatShading: true });
-        const soilMat = new THREE.MeshStandardMaterial({ color: COLORS.soil[Math.floor(seeded(x + y * size, 2) * COLORS.soil.length)], map: this.soilTexture, roughness: 1, flatShading: true });
+        const woodMat = new THREE.MeshStandardMaterial({ color: biome.wood[Math.floor(seeded(x + y * size, 1) * biome.wood.length)], map: this.woodTexture, roughness: 0.98, flatShading: true });
+        const soilMat = new THREE.MeshStandardMaterial({ color: biome.soil[Math.floor(seeded(x + y * size, 2) * biome.soil.length)], map: this.soilTexture, roughness: 1, flatShading: true });
         mesh(new THREE.BoxGeometry(1.045, 0.14, 1.045), woodMat, group, 0, 0.035, 0);
         const soil = mesh(new THREE.BoxGeometry(0.87, 0.055, 0.87), soilMat, group, 0, 0.135, 0);
         soil.userData.tile = { x, y };
@@ -226,7 +231,7 @@ export class WorldScene {
       this.tiles.push(row);
     }
 
-    const rockMat = material(0x71818a);
+    const rockMat = material(biome.rocks);
     for (let i = 0; i < size * 3; i += 1) {
       const angle = (i / (size * 3)) * Math.PI * 2;
       const r = width / 2 + 0.37 + seeded(i, 7) * 0.16;
@@ -247,6 +252,10 @@ export class WorldScene {
     const gold = material(0xd7a441);
     const brown = material(0x75502e);
     const pale = material(0xc6a45e);
+    const red = material(0xd94e42);
+    const yellow = material(0xe4c34d);
+    const purple = material(0x9d5a91);
+    const leafLight = material(0xa6c66b);
 
     if (type === 'wheat') {
       for (let i = 0; i < 6; i += 1) {
@@ -292,6 +301,64 @@ export class WorldScene {
         const c = crowns[i];
         const crown = mesh(new THREE.IcosahedronGeometry(c[3], 0), i % 2 ? greenB : greenA, root, c[0], c[1], c[2]);
         crown.rotation.set(seeded(i, x), seeded(i, y), seeded(i, x + y));
+      }
+    } else if (type === 'tomato') {
+      stickBetween(root, [-0.12, 0, 0], [-0.12, 0.62, 0], 0.035, greenDark, 5);
+      stickBetween(root, [0.12, 0, 0.02], [0.12, 0.66, 0.02], 0.035, greenDark, 5);
+      for (let i = 0; i < 5; i += 1) {
+        const angle = i * Math.PI * 2 / 5;
+        const fruit = mesh(new THREE.SphereGeometry(0.115, 7, 5), red, root, Math.cos(angle) * 0.18, 0.3 + (i % 2) * 0.19, Math.sin(angle) * 0.16);
+        fruit.scale.set(1, 0.92, 1);
+      }
+      for (let i = 0; i < 4; i += 1) {
+        const leaf = mesh(new THREE.ConeGeometry(0.07, 0.2, 4), leafLight, root, (i - 1.5) * 0.12, 0.48 + (i % 2) * 0.1, 0.17);
+        leaf.rotation.z = (i - 1.5) * 0.38;
+      }
+    } else if (type === 'corn') {
+      for (let i = 0; i < 3; i += 1) {
+        const px = (i - 1) * 0.2;
+        stickBetween(root, [px, 0, 0], [px + 0.02, 0.86 + (i % 2) * 0.12, 0], 0.035, greenDark, 5);
+        for (let side = -1; side <= 1; side += 2) {
+          const leaf = mesh(new THREE.ConeGeometry(0.045, 0.56, 4), greenB, root, px + side * 0.12, 0.38 + i * 0.07, 0);
+          leaf.rotation.z = side * 0.78;
+        }
+        const cob = mesh(new THREE.CapsuleGeometry(0.085, 0.24, 3, 5), yellow, root, px + 0.1, 0.48, 0.06);
+        cob.rotation.z = -0.75;
+      }
+    } else if (type === 'sunflower') {
+      stickBetween(root, [0, 0, 0], [0, 0.82, 0], 0.04, greenDark, 5);
+      for (let i = 0; i < 4; i += 1) {
+        const leaf = mesh(new THREE.ConeGeometry(0.07, 0.3, 4), greenB, root, (i % 2 ? 1 : -1) * 0.17, 0.3 + i * 0.12, 0);
+        leaf.rotation.z = i % 2 ? -0.9 : 0.9;
+      }
+      const center = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.055, 9), brown, root, 0, 0.88, 0);
+      center.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 10; i += 1) {
+        const angle = i * Math.PI * 2 / 10;
+        const petal = mesh(new THREE.ConeGeometry(0.045, 0.21, 5), yellow, root, Math.cos(angle) * 0.14, 0.88, Math.sin(angle) * 0.14);
+        petal.rotation.z = Math.cos(angle) * 0.8;
+        petal.rotation.x = Math.sin(angle) * 0.8;
+      }
+    } else if (type === 'cabbage') {
+      const head = mesh(new THREE.IcosahedronGeometry(0.31, 1), leafLight, root, 0, 0.37, 0);
+      head.scale.set(1, 0.82, 1);
+      for (let i = 0; i < 7; i += 1) {
+        const angle = i * Math.PI * 2 / 7;
+        const leaf = mesh(new THREE.SphereGeometry(0.19, 6, 4), i % 2 ? greenB : leafLight, root,
+          Math.cos(angle) * 0.2, 0.23 + (i % 3) * 0.05, Math.sin(angle) * 0.2);
+        leaf.scale.set(1, 0.58, 0.8);
+      }
+    } else if (type === 'beet') {
+      const rootVeg = mesh(new THREE.SphereGeometry(0.22, 7, 5), purple, root, 0, 0.22, 0);
+      rootVeg.scale.set(0.9, 1.15, 0.9);
+      const tip = mesh(new THREE.ConeGeometry(0.12, 0.24, 6), purple, root, 0, 0.02, 0);
+      tip.rotation.z = Math.PI;
+      for (let i = 0; i < 6; i += 1) {
+        const angle = i * Math.PI * 2 / 6;
+        const leaf = mesh(new THREE.ConeGeometry(0.045, 0.42, 4), i % 2 ? greenA : leafLight, root,
+          Math.cos(angle) * 0.09, 0.52, Math.sin(angle) * 0.09);
+        leaf.rotation.z = Math.cos(angle) * 0.55;
+        leaf.rotation.x = Math.sin(angle) * 0.55;
       }
     } else if (type === 'potato') {
       for (let i = 0; i < 4; i += 1) {
