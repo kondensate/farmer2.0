@@ -42,6 +42,15 @@ try {
   if (title !== 'Technology') throw new Error('Research dialog did not open.');
   await page.locator('#modalClose').click();
 
+  await page.locator('#biomeButton').click();
+  const biomeTitle = await page.locator('#modalTitle').textContent();
+  if (biomeTitle !== 'Explore regions') throw new Error('Biome selector did not open.');
+  const biomeCards = await page.locator('.biome-card').count();
+  if (biomeCards !== 3) throw new Error('Expected three biome cards, found ' + biomeCards + '.');
+  const currentBiome = await page.locator('#worldLabelTitle').textContent();
+  if (currentBiome !== 'Meadow') throw new Error('Unexpected starting biome: ' + currentBiome);
+  await page.locator('#modalClose').click();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'farm-automation-mobile.png' });
