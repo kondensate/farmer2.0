@@ -5,7 +5,7 @@ const COMMANDS = new Set([
 
 const BUILTINS = new Set([
   'get_pos_x', 'get_pos_y', 'get_world_size', 'get_ground_type',
-  'get_entity_type', 'can_harvest', 'num_items', 'get_money', 'min', 'max', 'abs', 'round', 'len'
+  'get_entity_type', 'can_harvest', 'num_items', 'get_money', 'get_biome', 'min', 'max', 'abs', 'round', 'len'
 ]);
 
 function tokenizeExpression(source) {
@@ -259,6 +259,7 @@ function evaluate(node, env, simulation) {
       case 'can_harvest': return simulation.canHarvest();
       case 'num_items': return simulation.numItems(args[0]);
       case 'get_money': return simulation.getMoney();
+      case 'get_biome': return simulation.biome;
       case 'min': return Math.min(...args.map(Number));
       case 'max': return Math.max(...args.map(Number));
       case 'abs': return Math.abs(Number(args[0]));
