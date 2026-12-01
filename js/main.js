@@ -301,7 +301,6 @@ function showHelp() {
     ['harvest()', 'Collect a fully grown crop.'],
     ['can_harvest()', 'Returns True when a crop is ready.'],
     ['get_pos_x() / get_pos_y()', 'Read the drone coordinates.'],
-    ['get_world_size()', 'Read the current farm width.'],
     ['get_entity_type()', 'Read the crop on the current tile.'],
     ['get_ground_type()', 'Returns Grounds.Soil or Grounds.Grassland.'],
     ['water() / fertilize()', 'Speed up crop growth.'],
