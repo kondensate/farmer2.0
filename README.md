@@ -22,9 +22,12 @@ Then visit http://localhost:8080.
 - Safe expression parser and interpreter. No eval() or new Function() is used.
 - Drone commands: move, turn_left, turn_right, till, plant, harvest, water, fertilize, `sell()`, and `buy_seeds(amount)`.
 - Market economy: sell harvested crops, wood, and hay for coins; purchase seed stock; wallet balance persists in local saves.
+- Biome query: `get_biome()` returns the active region name for conditional drone scripts.
 - Economy queries: `get_money()` and `num_items(item)`.
 - World queries: get_pos_x, get_pos_y, get_world_size, get_ground_type, get_entity_type, can_harvest, and num_items.
-- Crops: carrots, wheat, pumpkins, trees, potatoes, and grass.
+- Crops: carrots, wheat, pumpkins, trees, potatoes, tomatoes, corn, sunflowers, cabbage, beets, and grass.
+- Three biomes: Meadow, Sunscorch Desert, and Frostpine Ridge. Desert heat increases water loss and favors tomato, corn, and sunflower; alpine conditions favor cabbage and beet.
+- Research unlocks new crop seeds, new regions, and staged farm expansions up to 12×12 tiles.
 - Research unlocks, farm expansion, resource inventory, growth simulation, local saves, and JSON export.
 - A starter automation script that sweeps the field in a serpentine pattern.
 
