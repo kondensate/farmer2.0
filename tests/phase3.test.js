@@ -65,6 +65,8 @@ test('biome, unlocked regions, and expansion survive save restoration', () => {
   const farm = new FarmSimulation();
   farm.inventory.carrot = 20;
   farm.inventory.wheat = 20;
+  farm.inventory.wood = 12;
+  farm.inventory.hay = 18;
   farm.unlock('desertBiome');
   farm.switchBiome('desert');
   farm.unlock('expanded');
