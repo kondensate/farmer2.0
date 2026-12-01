@@ -164,7 +164,7 @@ body.editor-hidden .restore-editor { display: block; }
   .brand-mark { width: 27px; height: 27px; font-size: 19px; }
   .brand-name { font-size: 8px; }
   .brand-name small { font-size: 6px; }
-  .resource-strip { overflow: hidden; justify-content: flex-end; }
+  .resource-strip { overflow-x: auto; justify-content: flex-start; }
   .resource-pill { min-width: 0; height: 27px; padding: 0 5px; }
   .resource-icon { font-size: 11px; }
   .resource-value { font-size: 8px; }
