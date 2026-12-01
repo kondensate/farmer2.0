@@ -4,10 +4,24 @@ const CROP_INFO = {
   pumpkin: { label: 'Pumpkin', icon: '🎃', growthTime: 24000, yield: 1 },
   tree: { label: 'Tree', icon: '🌳', growthTime: 36000, yield: 3 },
   grass: { label: 'Grass', icon: '🌱', growthTime: 5000, yield: 1 },
-  potato: { label: 'Potato', icon: '🥔', growthTime: 17000, yield: 2 }
+  potato: { label: 'Potato', icon: '🥔', growthTime: 17000, yield: 2 },
+  tomato: { label: 'Tomato', icon: '🍅', growthTime: 19000, yield: 3 },
+  corn: { label: 'Corn', icon: '🌽', growthTime: 23000, yield: 2 },
+  sunflower: { label: 'Sunflower', icon: '🌻', growthTime: 26000, yield: 2 },
+  cabbage: { label: 'Cabbage', icon: '🥬', growthTime: 25000, yield: 2 },
+  beet: { label: 'Beet', icon: '🫜', growthTime: 22000, yield: 3 }
 };
 
-const RESOURCE_KEYS = ['carrot', 'wheat', 'wood', 'hay', 'pumpkin', 'seeds'];
+const RESOURCE_KEYS = ['carrot', 'wheat', 'potato', 'pumpkin', 'tomato', 'corn', 'sunflower', 'cabbage', 'beet', 'wood', 'hay', 'seeds'];
+const CROP_BIOMES = Object.freeze({
+  tomato: 'desert', corn: 'desert', sunflower: 'desert',
+  cabbage: 'alpine', beet: 'alpine'
+});
+const BIOME_INFO = Object.freeze({
+  meadow: { id: 'meadow', name: 'Meadow', subtitle: 'AUTONOMOUS AGRICULTURE ZONE', icon: '🌿', sky: 0x91a7b2, floor: 0x91a7b2, foundation: 0x68452d, soil: [0x68442d, 0x775035, 0x62402c, 0x70492e], wood: [0x80502d, 0x956039, 0x704324, 0x9b6940], rocks: 0x71818a, growth: 1 },
+  desert: { id: 'desert', name: 'Sunscorch Desert', subtitle: 'ARID AGRICULTURE OUTPOST', icon: '🏜️', sky: 0xd8bd91, floor: 0xcbb184, foundation: 0x8c633d, soil: [0xa98250, 0xb8915a, 0x987345, 0xc19a60], wood: [0x956d40, 0xa57a49, 0x855c35, 0xb48a56], rocks: 0x9d8b72, growth: 0.88 },
+  alpine: { id: 'alpine', name: 'Frostpine Ridge', subtitle: 'COLD-WEATHER RESEARCH SITE', icon: '❄️', sky: 0xa9bbc9, floor: 0xc4d2d9, foundation: 0x52616b, soil: [0x65727b, 0x74818a, 0x586771, 0x82909a], wood: [0x596a70, 0x6d7f84, 0x495b63, 0x788b90], rocks: 0x9baeb8, growth: 0.82 }
+});
 
 export class FarmSimulation {
   constructor(savedState = null) {
@@ -19,13 +33,23 @@ export class FarmSimulation {
     this.totalHarvested = 0;
     this.robot = { x: 0, y: 0, direction: 'North', energy: 100 };
     this.money = 120;
-    this.inventory = { carrot: 0, wheat: 0, wood: 0, hay: 0, pumpkin: 0, potato: 0, seeds: 64 };
+    this.biome = 'meadow';
+    this.unlockedBiomes = ['meadow'];
+    this.inventory = { carrot: 0, wheat: 0, wood: 0, hay: 0, pumpkin: 0, potato: 0, tomato: 0, corn: 0, sunflower: 0, cabbage: 0, beet: 0, seeds: 64 };
     this.unlocked = ['carrot', 'basic'];
     this.research = {
       quickGrowth: false,
       pumpkin: false,
       tree: false,
       expanded: false,
+      megaExpanded: false,
+      desertBiome: false,
+      alpineBiome: false,
+      tomato: false,
+      corn: false,
+      sunflower: false,
+      cabbage: false,
+      beet: false,
       turbo: false
     };
     this.grid = [];
@@ -108,6 +132,13 @@ export class FarmSimulation {
     if (!CROP_INFO[key]) throw new Error('Unknown crop: ' + entity);
     if (key === 'pumpkin' && !this.research.pumpkin) throw new Error('Pumpkin technology is locked.');
     if (key === 'tree' && !this.research.tree) throw new Error('Tree technology is locked.');
+    if (['tomato', 'corn', 'sunflower', 'cabbage', 'beet'].includes(key) && !this.research[key]) {
+      throw new Error(key[0].toUpperCase() + key.slice(1) + ' seed technology is locked.');
+    }
+    const requiredBiome = CROP_BIOMES[key];
+    if (requiredBiome && this.biome !== requiredBiome) {
+      throw new Error(CROP_INFO[key].label + ' grows only in the ' + BIOME_INFO[requiredBiome].name + '.');
+    }
     const cell = this.cell();
     if (cell.ground !== 'soil') throw new Error('Use till() before planting.');
     if (cell.crop) throw new Error('This tile is already occupied.');
@@ -213,10 +244,15 @@ export class FarmSimulation {
       for (const cell of row) {
         if (!cell.crop || cell.crop.growth >= 1) continue;
         const info = CROP_INFO[cell.crop.type] || CROP_INFO.carrot;
-        const boost = (this.research.quickGrowth ? 1.35 : 1) * (cell.water > 0 ? 1.7 : 1);
+        const biomeBoost = this.biome === 'desert'
+          ? (['tomato', 'corn', 'sunflower'].includes(cell.crop.type) ? 1.2 : 0.82)
+          : this.biome === 'alpine'
+            ? (['cabbage', 'beet'].includes(cell.crop.type) ? 1.18 : 0.78)
+            : 1;
+        const boost = (this.research.quickGrowth ? 1.35 : 1) * biomeBoost * (cell.water > 0 ? 1.7 : 1);
         cell.crop.growth = Math.min(1, cell.crop.growth + dt / info.growthTime * boost);
         if (cell.water > 0) {
-          cell.water = Math.max(0, cell.water - dt / 12000);
+          cell.water = Math.max(0, cell.water - dt / (this.biome === 'desert' ? 8000 : 12000));
         }
       }
     }
@@ -225,11 +261,19 @@ export class FarmSimulation {
 
   researchList() {
     return [
-      { id: 'quickGrowth', title: 'Growth regulator', icon: '✦', description: 'Crops grow 35% faster.', cost: { hay: 8, carrot: 8 } },
+      { id: 'quickGrowth', title: 'Growth regulator', icon: '✦', description: 'Crops grow 35% faster in every biome.', cost: { hay: 8, carrot: 8 } },
       { id: 'pumpkin', title: 'Pumpkin cultivation', icon: '🎃', description: 'Unlock pumpkin seeds and a new crop.', cost: { carrot: 15, wheat: 8 } },
       { id: 'tree', title: 'Tree nursery', icon: '🌳', description: 'Plant trees and harvest wood.', cost: { carrot: 10, wheat: 10 } },
+      { id: 'tomato', title: 'Tomato genetics', icon: '🍅', description: 'Unlock a fast, high-yield desert crop.', cost: { carrot: 8, wheat: 8 } },
+      { id: 'corn', title: 'Drought-resistant corn', icon: '🌽', description: 'Unlock corn, adapted to hot dry fields.', cost: { wheat: 10, potato: 6 } },
+      { id: 'sunflower', title: 'Sunflower cultivation', icon: '🌻', description: 'Unlock a valuable sun-loving crop.', cost: { wheat: 12, carrot: 8 } },
+      { id: 'cabbage', title: 'Cold-season cabbage', icon: '🥬', description: 'Unlock a hardy crop for alpine plots.', cost: { hay: 8, potato: 6 } },
+      { id: 'beet', title: 'Root crop selection', icon: '🫜', description: 'Unlock nutritious alpine beets.', cost: { carrot: 8, wheat: 6 } },
+      { id: 'desertBiome', title: 'Desert expedition', icon: '🏜️', description: 'Unlock Sunscorch Desert and its warm growing conditions.', cost: { carrot: 12, wheat: 12 } },
+      { id: 'alpineBiome', title: 'Alpine expedition', icon: '❄️', description: 'Unlock Frostpine Ridge and cold-weather growing.', cost: { wood: 8, pumpkin: 3 } },
       { id: 'turbo', title: 'Rotor tuning', icon: '⚡', description: 'Improve drone movement energy and execution speed.', cost: { wood: 8, wheat: 10 } },
-      { id: 'expanded', title: 'Farm expansion', icon: '▦', description: 'Expand the farm from 8×8 to 10×10 tiles.', cost: { wood: 12, hay: 18 } }
+      { id: 'expanded', title: 'Farm expansion', icon: '▦', description: 'Expand the farm from 8×8 to 10×10 tiles.', cost: { wood: 12, hay: 18 } },
+      { id: 'megaExpanded', title: 'Frontier plots', icon: '🏡', description: 'Expand the farm again, from 10×10 to 12×12 tiles.', cost: { wood: 20, hay: 24, wheat: 12 } }
     ];
   }
 
@@ -242,13 +286,16 @@ export class FarmSimulation {
     }
     for (const [resource, amount] of Object.entries(tech.cost)) this.inventory[resource] -= amount;
     this.research[id] = true;
-    if (id === 'expanded') this.expandWorld();
+    if (id === 'desertBiome') this.unlockedBiomes.push('desert');
+    if (id === 'alpineBiome') this.unlockedBiomes.push('alpine');
+    if (id === 'expanded') this.expandWorld(10);
+    if (id === 'megaExpanded') this.expandWorld(12);
     return tech.title + ' unlocked.';
   }
 
-  expandWorld() {
-    const oldSize = this.size;
-    this.size = 10;
+  expandWorld(targetSize = 10) {
+    const nextSize = Math.max(this.size, Math.min(16, Math.floor(targetSize)));
+    this.size = nextSize;
     for (let y = 0; y < this.size; y += 1) {
       if (!this.grid[y]) this.grid[y] = [];
       for (let x = 0; x < this.size; x += 1) {
@@ -256,7 +303,30 @@ export class FarmSimulation {
       }
     }
     this.grid.length = this.size;
-    if (oldSize < 10) this.robot.x = Math.min(this.robot.x, 9);
+    this.robot.x = Math.min(this.robot.x, this.size - 1);
+    this.robot.y = Math.min(this.robot.y, this.size - 1);
+  }
+
+  getBiomeInfo() {
+    return BIOME_INFO[this.biome] || BIOME_INFO.meadow;
+  }
+
+  biomeList() {
+    return Object.values(BIOME_INFO).map(biome => ({
+      ...biome,
+      unlocked: this.unlockedBiomes.includes(biome.id),
+      current: this.biome === biome.id
+    }));
+  }
+
+  switchBiome(id) {
+    const key = String(id || '').toLowerCase();
+    if (!BIOME_INFO[key]) throw new Error('Unknown biome: ' + key + '.');
+    if (!this.unlockedBiomes.includes(key)) throw new Error(BIOME_INFO[key].name + ' is locked. Complete its expedition research first.');
+    if (this.biome === key) return 'Already exploring ' + BIOME_INFO[key].name + '.';
+    this.biome = key;
+    this.actions += 1;
+    return 'Travelled to ' + BIOME_INFO[key].name + '.';
   }
 
   marketPrices() {
@@ -265,6 +335,11 @@ export class FarmSimulation {
       wheat: { label: 'Wheat', icon: '🌾', price: 6 },
       pumpkin: { label: 'Pumpkin', icon: '🎃', price: 18 },
       potato: { label: 'Potato', icon: '🥔', price: 10 },
+      tomato: { label: 'Tomato', icon: '🍅', price: 15 },
+      corn: { label: 'Corn', icon: '🌽', price: 14 },
+      sunflower: { label: 'Sunflower', icon: '🌻', price: 19 },
+      cabbage: { label: 'Cabbage', icon: '🥬', price: 16 },
+      beet: { label: 'Beet', icon: '🫜', price: 13 },
       wood: { label: 'Wood', icon: '🪵', price: 14 },
       hay: { label: 'Hay', icon: '🌿', price: 2 }
     };
@@ -323,6 +398,7 @@ export class FarmSimulation {
   getState() {
     return {
       size: this.size, day: this.day, minutes: this.minutes, elapsed: this.elapsed, money: this.money,
+      biome: this.biome, unlockedBiomes: [...this.unlockedBiomes],
       actions: this.actions, totalHarvested: this.totalHarvested,
       robot: { ...this.robot }, inventory: { ...this.inventory },
       unlocked: [...this.unlocked], research: { ...this.research },
@@ -349,6 +425,8 @@ export class FarmSimulation {
       })
     );
     this.money = Number.isFinite(Number(state.money)) ? Math.max(0, Number(state.money)) : 120;
+    this.unlockedBiomes = Array.isArray(state.unlockedBiomes) ? [...new Set(['meadow', ...state.unlockedBiomes.filter(id => BIOME_INFO[id])])] : ['meadow'];
+    this.biome = BIOME_INFO[state.biome] && this.unlockedBiomes.includes(state.biome) ? state.biome : 'meadow';
     this.day = Math.max(1, Number(state.day) || 1);
     this.minutes = Number(state.minutes) || 480;
     this.elapsed = Number(state.elapsed) || 0;
