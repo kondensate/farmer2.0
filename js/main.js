@@ -66,7 +66,8 @@ function clockText() {
 function renderResources() {
   const resources = [
     ['🪙', 'money'], ['🌾', 'wheat'], ['🥕', 'carrot'], ['🥔', 'potato'],
-    ['🪵', 'wood'], ['🌿', 'hay'], ['🎃', 'pumpkin'], ['🌱', 'seeds']
+    ['🍅', 'tomato'], ['🌽', 'corn'], ['🌻', 'sunflower'], ['🥬', 'cabbage'],
+    ['🫜', 'beet'], ['🪵', 'wood'], ['🌿', 'hay'], ['🎃', 'pumpkin'], ['🌱', 'seeds']
   ];
   $('resourceBar').innerHTML = resources.map(([icon, key]) =>
     '<div class="resource-pill" title="' + key + '"><span class="resource-icon">' + icon +
@@ -84,6 +85,10 @@ function updateTileInspector(cell = simulation.grid[selected.y][selected.x]) {
 
 function refreshHUD() {
   renderResources();
+  const biome = simulation.getBiomeInfo();
+  $('worldLabelTitle').textContent = biome.name;
+  $('worldSubtitle').textContent = biome.subtitle;
+  $('sectorLabel').textContent = 'SECTOR · ' + biome.id.toUpperCase();
   $('dayValue').textContent = 'DAY ' + String(simulation.day).padStart(2, '0');
   $('clockValue').textContent = clockText();
   $('dronePosition').textContent = 'X ' + simulation.robot.x + ' · Y ' + simulation.robot.y;
@@ -240,7 +245,7 @@ function closeModal() {
 }
 
 function costText(cost) {
-  const icons = { carrot: '🥕', wheat: '🌾', wood: '🪵', hay: '🌿', pumpkin: '🎃' };
+  const icons = { carrot: '🥕', wheat: '🌾', potato: '🥔', tomato: '🍅', corn: '🌽', sunflower: '🌻', cabbage: '🥬', beet: '🫜', wood: '🪵', hay: '🌿', pumpkin: '🎃' };
   return Object.entries(cost).map(([key, amount]) => (icons[key] || '') + ' ' + amount + ' ' + key).join('　');
 }
 
@@ -258,6 +263,24 @@ function showMarket() {
     '<button class="market-action market-action-secondary" data-market-sell-all>SELL ALL PRODUCE</button></div>' +
     '<p class="market-note">Harvest crops with your drone, then sell stored produce to fund more seeds and research.</p>';
   openModal('Farm market', 'TRADE & SUPPLIES', html);
+}
+
+function showBiomes() {
+  const biomes = simulation.biomeList();
+  const html = '<div class="biome-grid">' + biomes.map(biome => {
+    const status = biome.current ? 'CURRENT LOCATION' : biome.unlocked ? 'AVAILABLE TO TRAVEL' : 'LOCKED · RESEARCH REQUIRED';
+    const description = biome.id === 'meadow'
+      ? 'Balanced growing conditions for starter crops.'
+      : biome.id === 'desert'
+        ? 'Heat-loving crops thrive here, while water evaporates faster.'
+        : 'Cold-weather roots and leafy crops grow best in this region.';
+    return '<article class="biome-card ' + (biome.current ? 'is-current' : '') + '">' +
+      '<div class="biome-art biome-art-' + biome.id + '">' + biome.icon + '</div>' +
+      '<div class="biome-copy"><b>' + biome.name + '</b><small>' + status + '</small><p>' + description + '</p></div>' +
+      '<button class="unlock-button" data-biome="' + biome.id + '" ' + (!biome.unlocked || biome.current ? 'disabled' : '') + '>' +
+      (biome.current ? 'CURRENT' : biome.unlocked ? 'TRAVEL' : 'LOCKED') + '</button></article>';
+  }).join('') + '</div><p class="market-note">Unlock new regions in the Technology research panel. Your crops, inventory and farm layout travel with you.</p>';
+  openModal('Explore regions', 'BIOME SELECTOR', html);
 }
 
 function showResearch() {
@@ -282,10 +305,16 @@ function showHelp() {
     ['get_entity_type()', 'Read the crop on the current tile.'],
     ['get_ground_type()', 'Returns Grounds.Soil or Grounds.Grassland.'],
     ['water() / fertilize()', 'Speed up crop growth.'],
+    ['plant(Entities.Tomato)', 'Plant tomatoes in the desert after research.'],
+    ['plant(Entities.Corn)', 'Plant corn in the desert after research.'],
+    ['plant(Entities.Cabbage)', 'Plant cabbage in the alpine biome after research.'],
+    ['plant(Entities.Beet)', 'Plant beets in the alpine biome after research.'],
+    ['get_world_size()', 'Read the current farm width.'],
     ['sell()', 'Sell all stored produce for coins.'],
     ['buy_seeds(10)', 'Buy 10 seed units for 40 coins.'],
     ['get_money()', 'Read your current wallet balance.'],
-    ['def sweep_row(y):', 'Define reusable helper functions with parameters.']
+    ['def sweep_row(y):', 'Define reusable helper functions with parameters.'],
+    ['get_biome()', 'Read the active biome name.']
   ];
   openModal('Programming guide', 'FARM OS LANGUAGE REFERENCE', '<div class="help-grid">' + commands.map(([code, description]) =>
     '<div class="help-command"><code>' + code + '</code><p>' + description + '</p></div>'
@@ -293,7 +322,7 @@ function showHelp() {
 }
 
 function showSettings() {
-  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.1 · ECONOMY UPDATE</b></div>');
+  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.2 · BIOME FRONTIER</b></div>');
   $('exportSave').addEventListener('click', () => {
     const data = JSON.stringify({ simulation: simulation.getState(), code: editor.getValue() }, null, 2);
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -315,6 +344,7 @@ $('pauseButton').addEventListener('click', pauseProgram);
 $('stopButton').addEventListener('click', stopProgram);
 $('saveButton').addEventListener('click', () => persist(true));
 $('researchButton').addEventListener('click', showResearch);
+$('biomeButton').addEventListener('click', showBiomes);
 $('marketButton').addEventListener('click', showMarket);
 $('helpButton').addEventListener('click', showHelp);
 $('settingsButton').addEventListener('click', showSettings);
@@ -338,7 +368,7 @@ $('modalContent').addEventListener('click', event => {
   try {
     const message = simulation.unlock(button.dataset.unlock);
     addConsole(message, 'success');
-    if (button.dataset.unlock === 'expanded' && scene) scene.rebuild();
+    if (['expanded', 'megaExpanded'].includes(button.dataset.unlock) && scene) scene.rebuild();
     refreshHUD();
     persist(false);
     showResearch();
@@ -368,6 +398,20 @@ $('modalContent').addEventListener('click', event => {
     refreshHUD();
     persist(false);
     showMarket();
+  } catch (error) { toast(error.message); }
+});
+
+$('modalContent').addEventListener('click', event => {
+  const button = event.target.closest('[data-biome]');
+  if (!button) return;
+  try {
+    const message = simulation.switchBiome(button.dataset.biome);
+    if (scene) scene.rebuild();
+    refreshHUD();
+    persist(false);
+    addConsole(message, 'success');
+    showBiomes();
+    toast(message);
   } catch (error) { toast(error.message); }
 });
 
