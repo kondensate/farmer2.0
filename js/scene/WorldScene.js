@@ -411,8 +411,52 @@ export class WorldScene {
         tile.cropKey = key;
       }
     }
-    this.setDronePosition(this.simulation.robot.x, this.simulation.robot.y, force);
+    this._syncDroneFleet(force);
     this.setSelection(this.selected.x, this.selected.y);
+  }
+
+  _syncDroneFleet(force = false) {
+    if (!this.droneModels) this.droneModels = new Map();
+    const drones = this.simulation.drones || [{ id: 'drone-1', robot: this.simulation.robot }];
+    const activeIds = new Set(drones.map(drone => drone.id));
+
+    drones.forEach((drone, index) => {
+      let model = this.droneModels.get(drone.id);
+      if (!model && this.droneGroup && this.droneShadow) {
+        const group = this.droneGroup.clone(true);
+        group.scale.setScalar(drone.id === 'drone-1' ? 1 : 0.82);
+        const rotors = [];
+        group.traverse(object => {
+          if (object.name === 'droneRotor') rotors.push(object);
+        });
+        this.scene.add(group);
+        const shadow = this.droneShadow.clone();
+        shadow.material = this.droneShadow.material.clone();
+        this.scene.add(shadow);
+        model = { group, rotors, shadow, target: new THREE.Vector3() };
+        this.droneModels.set(drone.id, model);
+      }
+      if (!model) return;
+
+      const x = (drone.robot.x - (this.simulation.size - 1) / 2) * this.tileSpan;
+      const z = (drone.robot.y - (this.simulation.size - 1) / 2) * this.tileSpan;
+      model.target.set(x, 0, z);
+      if (force) {
+        model.group.position.set(x, 0, z);
+        model.shadow.position.set(x, 0.006, z);
+      }
+      model.group.visible = true;
+      model.shadow.visible = true;
+      model.group.userData.droneId = drone.id;
+      model.group.userData.droneIndex = index;
+    });
+
+    for (const [id, model] of this.droneModels) {
+      if (!activeIds.has(id)) {
+        model.group.visible = false;
+        model.shadow.visible = false;
+      }
+    }
   }
 
   _createDrone() {
@@ -434,6 +478,7 @@ export class WorldScene {
     for (const point of arms) {
       stickBetween(this.droneGroup, [0, 0.75, 0], [point[0], point[1] + 0.54, point[2]], 0.035, dark, 6);
       const rotor = new THREE.Group();
+      rotor.name = 'droneRotor';
       rotor.position.set(point[0], point[1] + 0.54, point[2]);
       this.droneGroup.add(rotor);
       mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.045, 8), yellow, rotor, 0, 0, 0);
@@ -449,6 +494,25 @@ export class WorldScene {
     this.droneShadow.rotation.x = -Math.PI / 2;
     this.droneShadow.castShadow = false;
     this.droneGroup.traverse(object => { if (object.isMesh) object.castShadow = true; });
+    this.droneModels = new Map([['drone-1', {
+      group: this.droneGroup,
+      rotors: this.rotors,
+      shadow: this.droneShadow,
+      target: new THREE.Vector3()
+    }]]);
+  }
+
+  setDronePosition(x, y, instant = false, droneId = this.simulation.activeDroneId) {
+    this._syncDroneFleet(false);
+    const model = this.droneModels && this.droneModels.get(droneId);
+    if (!model) return;
+    const px = (x - (this.simulation.size - 1) / 2) * this.tileSpan;
+    const pz = (y - (this.simulation.size - 1) / 2) * this.tileSpan;
+    model.target.set(px, 0, pz);
+    if (instant) {
+      model.group.position.set(px, 0, pz);
+      model.shadow.position.set(px, 0.006, pz);
+    }
   }
 
   _createSelection() {
@@ -567,21 +631,29 @@ export class WorldScene {
     this.frame = requestAnimationFrame(() => this.animate());
     const delta = Math.min(this.clock.getDelta(), 0.05);
     if (this.controls) this.controls.update();
-    if (this.droneGroup) {
-      this.droneGroup.position.x = THREE.MathUtils.damp(this.droneGroup.position.x, this.targetDrone.x, 8, delta);
-      this.droneGroup.position.z = THREE.MathUtils.damp(this.droneGroup.position.z, this.targetDrone.z, 8, delta);
-      this.droneGroup.position.y = 0.04 + Math.sin(performance.now() * 0.0025) * 0.045;
-      this.droneGroup.rotation.y = this.droneGroup.rotation.y * 0.92 + (this.simulation.robot.direction === 'East' ? -0.12 : this.simulation.robot.direction === 'West' ? 0.12 : 0) * 0.08;
-      for (let i = 0; i < this.rotors.length; i += 1) this.rotors[i].rotation.y += delta * (i % 2 ? -46 : 46);
-      const windTime = performance.now() * 0.001;
-      for (let y = 0; y < this.tiles.length; y += 1) {
-        for (let x = 0; x < this.tiles[y].length; x += 1) {
-          const crop = this.tiles[y][x].crop;
-          if (crop) crop.rotation.z = Math.sin(windTime * 0.8 + x * 0.63 + y * 0.37) * 0.012;
+    if (this.droneModels) {
+      const now = performance.now();
+      for (const drone of this.simulation.drones || []) {
+        const model = this.droneModels.get(drone.id);
+        if (!model || !model.group.visible) continue;
+        model.group.position.x = THREE.MathUtils.damp(model.group.position.x, model.target.x, 8, delta);
+        model.group.position.z = THREE.MathUtils.damp(model.group.position.z, model.target.z, 8, delta);
+        model.group.position.y = 0.04 + Math.sin(now * 0.0025 + model.group.userData.droneIndex * 1.7) * 0.045;
+        const yaw = drone.robot.direction === 'East' ? -0.12 : drone.robot.direction === 'West' ? 0.12 : 0;
+        model.group.rotation.y = model.group.rotation.y * 0.92 + yaw * 0.08;
+        for (let i = 0; i < model.rotors.length; i += 1) {
+          model.rotors[i].rotation.y += delta * (i % 2 ? -46 : 46);
         }
+        model.shadow.position.x = model.group.position.x;
+        model.shadow.position.z = model.group.position.z;
       }
-      this.droneShadow.position.x = this.droneGroup.position.x;
-      this.droneShadow.position.z = this.droneGroup.position.z;
+    }
+    const windTime = performance.now() * 0.001;
+    for (let y = 0; y < this.tiles.length; y += 1) {
+      for (let x = 0; x < this.tiles[y].length; x += 1) {
+        const crop = this.tiles[y][x].crop;
+        if (crop) crop.rotation.z = Math.sin(windTime * 0.8 + x * 0.63 + y * 0.37) * 0.012;
+      }
     }
     this.renderer.render(this.scene, this.camera);
   }

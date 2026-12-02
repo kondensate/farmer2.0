@@ -71,6 +71,31 @@ try {
   if (currentBiome !== 'Meadow') throw new Error('Unexpected starting biome: ' + currentBiome);
   await page.locator('#modalClose').click();
 
+  await page.locator('#fleetButton').click();
+  if (await page.locator('#modalTitle').textContent() !== 'Drone fleet') {
+    throw new Error('Drone fleet manager did not open.');
+  }
+  await page.locator('[data-fleet-hire]').click();
+  if (await page.locator('.fleet-card').count() !== 2) {
+    throw new Error('Hiring a drone did not add a second fleet card.');
+  }
+  await page.locator('[data-fleet-task="harvest"][data-drone-id="drone-1"]').click();
+  await page.locator('[data-fleet-task="water"][data-drone-id="drone-2"]').click();
+  await page.locator('#modalClose').click();
+  await page.locator('#runFleetButton').click();
+  await page.waitForFunction(() => {
+    const state = document.querySelector('#executionState');
+    return state && state.textContent.startsWith('COMPLETE');
+  }, null, { timeout: 15000 });
+  await page.locator('#fleetButton').click();
+  if (await page.locator('.fleet-card').count() !== 2) {
+    throw new Error('Fleet manager did not retain both drones.');
+  }
+  if (await page.locator('.fleet-status-complete').count() !== 2) {
+    throw new Error('Both assigned drone programs did not complete.');
+  }
+  await page.locator('#modalClose').click();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'farm-automation-mobile.png' });

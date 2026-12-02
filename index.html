@@ -33,6 +33,7 @@
           <button class="hud-button" id="marketButton">🛒 Market</button>
           <button class="hud-button" id="researchButton"><span>＋</span> Unlocks</button>
           <button class="hud-button" id="biomeButton">🌍 Worlds</button>
+          <button class="hud-button fleet-button" id="fleetButton">🚁 Fleet</button>
           <button class="icon-button" id="saveButton" title="Сохранить">▣</button>
           <button class="icon-button" id="settingsButton" title="Настройки">⚙</button>
         </div>
@@ -72,7 +73,7 @@
 
       <div class="editor-toolbar">
         <div class="toolbar-left"><span class="editor-led"></span><span>PYTHON CONSOLE</span><span class="version-tag">FARM OS 1.2</span></div>
-        <div class="toolbar-right"><label for="speedSelect">SPEED</label><select id="speedSelect"><option value="650">1×</option><option value="320">2×</option><option value="130">5×</option><option value="45">10×</option></select></div>
+        <div class="toolbar-right"><label for="droneSelect">DRONE</label><select id="droneSelect" aria-label="Выбрать дрон"></select><label for="speedSelect">SPEED</label><select id="speedSelect"><option value="650">1×</option><option value="320">2×</option><option value="130">5×</option><option value="45">10×</option></select></div>
       </div>
 
       <div class="editor-body" id="editorBody">
@@ -88,6 +89,7 @@
 
       <div class="execution-strip">
         <button id="runButton" class="run-button"><span>▶</span> EXECUTE</button>
+        <button id="runFleetButton" class="run-fleet-button">▶ RUN FLEET</button>
         <div class="execution-info"><span id="executionState">READY</span><span id="lineLabel">LINE —</span></div>
         <div class="execution-progress"><span id="progressBar"></span></div>
       </div>
