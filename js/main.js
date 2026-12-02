@@ -405,7 +405,7 @@ function showFleet() {
     return '<article class="fleet-card">' +
       '<div class="fleet-card-head"><b>🚁 ' + escapeHtml(drone.name) + '</b><span class="fleet-status fleet-status-' + escapeHtml(drone.status) + '">' + status + '</span></div>' +
       '<div class="fleet-meta">X ' + drone.robot.x + ' · Y ' + drone.robot.y + '　BATTERY ' + Math.round(drone.robot.energy) + '%</div>' +
-      '<p>' + (hasScript ? 'Program assigned · ' + String(drone.script.split('\\n').length) + ' lines' : 'No program assigned yet') + '</p>' +
+      '<p>' + (hasScript ? 'Program assigned · ' + String(drone.script.split(String.fromCharCode(10)).length) + ' lines' : 'No program assigned yet') + '</p>' +
       '<div class="fleet-actions">' +
         '<button class="market-action" data-fleet-edit="' + escapeHtml(drone.id) + '">EDIT CODE</button>' +
         '<button class="market-action market-action-secondary" data-fleet-task="harvest" data-drone-id="' + escapeHtml(drone.id) + '">HARVEST</button>' +
@@ -550,7 +550,7 @@ $('modalContent').addEventListener('click', event => {
     const drone = simulation.getDrone(taskButton.dataset.droneId);
     const task = FLEET_TASKS[taskButton.dataset.fleetTask];
     if (!drone || !task) return;
-    drone.script = task.code.replaceAll('\\\\n', '\\n');
+    drone.script = task.code;
     if (drone.id === selectedDroneId) editor.setValue(drone.script);
     persist(false);
     showFleet();
