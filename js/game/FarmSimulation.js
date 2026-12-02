@@ -32,6 +32,9 @@ export class FarmSimulation {
     this.actions = 0;
     this.totalHarvested = 0;
     this.robot = { x: 0, y: 0, direction: 'North', energy: 100 };
+    this.drones = [{ id: 'drone-1', name: 'Drone 01', robot: this.robot, script: '', status: 'idle' }];
+    this.activeDroneId = 'drone-1';
+    this.nextDroneNumber = 2;
     this.money = 120;
     this.biome = 'meadow';
     this.unlockedBiomes = ['meadow'];
@@ -55,6 +58,49 @@ export class FarmSimulation {
     this.grid = [];
     this._makeGrid();
     if (savedState) this.restore(savedState);
+  }
+
+  getDrone(id = this.activeDroneId) {
+    return this.drones.find(drone => drone.id === id) || null;
+  }
+
+  setActiveDrone(id) {
+    const next = this.getDrone(id);
+    if (!next) throw new Error('Unknown drone: ' + id + '.');
+    const current = this.getDrone(this.activeDroneId);
+    if (current) current.robot = this.robot;
+    this.activeDroneId = next.id;
+    this.robot = next.robot;
+    return next;
+  }
+
+  addDrone() {
+    if (this.drones.length >= 4) throw new Error('Your fleet is full. Maximum fleet size is 4 drones.');
+    const cost = 80;
+    if (this.money < cost) throw new Error('Hiring a drone costs ' + cost + ' coins.');
+    const occupied = new Set(this.drones.map(drone => drone.robot.x + ',' + drone.robot.y));
+    const preferred = [
+      [this.size - 1, 0], [0, this.size - 1], [this.size - 1, this.size - 1],
+      [Math.floor(this.size / 2), 0], [0, Math.floor(this.size / 2)]
+    ];
+    const candidates = [...preferred];
+    for (let y = 0; y < this.size; y += 1) {
+      for (let x = 0; x < this.size; x += 1) candidates.push([x, y]);
+    }
+    const position = candidates.find(([x, y]) => !occupied.has(x + ',' + y));
+    if (!position) throw new Error('No free launch tile is available.');
+    const number = this.nextDroneNumber++;
+    const drone = {
+      id: 'drone-' + number,
+      name: 'Drone ' + String(number).padStart(2, '0'),
+      robot: { x: position[0], y: position[1], direction: 'North', energy: 100 },
+      script: '',
+      status: 'idle'
+    };
+    this.money -= cost;
+    this.actions += 1;
+    this.drones.push(drone);
+    return drone.name + ' joined the fleet for ' + cost + ' coins.';
   }
 
   _makeGrid() {
@@ -95,6 +141,14 @@ export class FarmSimulation {
     const ny = this.robot.y + delta[1];
     if (nx < 0 || ny < 0 || nx >= this.size || ny >= this.size) {
       throw new Error('Farm boundary reached at (' + this.robot.x + ', ' + this.robot.y + ').');
+    }
+    const blockingDrone = this.drones.find(drone =>
+      drone.id !== this.activeDroneId &&
+      ['running', 'complete'].includes(drone.status) &&
+      drone.robot.x === nx && drone.robot.y === ny
+    );
+    if (blockingDrone) {
+      throw new Error('Route blocked by ' + blockingDrone.name + ' at (' + nx + ', ' + ny + ').');
     }
     this.robot.x = nx;
     this.robot.y = ny;
@@ -256,7 +310,9 @@ export class FarmSimulation {
         }
       }
     }
-    this.robot.energy = Math.min(100, this.robot.energy + dt / 2500);
+    for (const drone of this.drones) {
+      drone.robot.energy = Math.min(100, drone.robot.energy + dt / 2500);
+    }
   }
 
   researchList() {
@@ -303,8 +359,10 @@ export class FarmSimulation {
       }
     }
     this.grid.length = this.size;
-    this.robot.x = Math.min(this.robot.x, this.size - 1);
-    this.robot.y = Math.min(this.robot.y, this.size - 1);
+    for (const drone of this.drones) {
+      drone.robot.x = Math.min(drone.robot.x, this.size - 1);
+      drone.robot.y = Math.min(drone.robot.y, this.size - 1);
+    }
   }
 
   getBiomeInfo() {
@@ -400,7 +458,12 @@ export class FarmSimulation {
       size: this.size, day: this.day, minutes: this.minutes, elapsed: this.elapsed, money: this.money,
       biome: this.biome, unlockedBiomes: [...this.unlockedBiomes],
       actions: this.actions, totalHarvested: this.totalHarvested,
-      robot: { ...this.robot }, inventory: { ...this.inventory },
+      robot: { ...this.robot }, activeDroneId: this.activeDroneId,
+      drones: this.drones.map(drone => ({
+        id: drone.id, name: drone.name, robot: { ...drone.robot },
+        script: drone.script || '', status: 'idle'
+      })),
+      inventory: { ...this.inventory },
       unlocked: [...this.unlocked], research: { ...this.research },
       grid: this.grid.map(row => row.map(cell => ({
         ground: cell.ground, crop: cell.crop ? { ...cell.crop } : null,
@@ -432,9 +495,40 @@ export class FarmSimulation {
     this.elapsed = Number(state.elapsed) || 0;
     this.actions = Number(state.actions) || 0;
     this.totalHarvested = Number(state.totalHarvested) || 0;
-    this.robot = { ...this.robot, ...(state.robot || {}) };
-    this.robot.x = Math.max(0, Math.min(this.size - 1, Math.floor(this.robot.x || 0)));
-    this.robot.y = Math.max(0, Math.min(this.size - 1, Math.floor(this.robot.y || 0)));
+    const legacyRobot = { ...this.robot, ...(state.robot || {}) };
+    legacyRobot.x = Math.max(0, Math.min(this.size - 1, Math.floor(legacyRobot.x || 0)));
+    legacyRobot.y = Math.max(0, Math.min(this.size - 1, Math.floor(legacyRobot.y || 0)));
+    if (Array.isArray(state.drones) && state.drones.length) {
+      const usedIds = new Set();
+      this.drones = state.drones.slice(0, 4).map((source, index) => {
+        let id = /^drone-\d+$/.test(String(source.id || '')) ? String(source.id) : 'drone-' + (index + 1);
+        if (usedIds.has(id)) id = 'drone-' + (index + 1);
+        usedIds.add(id);
+        const robot = { x: 0, y: 0, direction: 'North', energy: 100, ...(source.robot || {}) };
+        robot.x = Math.max(0, Math.min(this.size - 1, Math.floor(Number(robot.x) || 0)));
+        robot.y = Math.max(0, Math.min(this.size - 1, Math.floor(Number(robot.y) || 0)));
+        robot.direction = ['North', 'East', 'South', 'West'].includes(robot.direction) ? robot.direction : 'North';
+        robot.energy = Math.max(0, Math.min(100, Number(robot.energy) || 0));
+        const number = Number(id.split('-')[1]) || index + 1;
+        this.nextDroneNumber = Math.max(this.nextDroneNumber, number + 1);
+        return {
+          id, name: String(source.name || ('Drone ' + String(number).padStart(2, '0'))).slice(0, 40),
+          robot, script: String(source.script || '').slice(0, 50000), status: 'idle'
+        };
+      });
+      if (!this.drones.some(drone => drone.id === 'drone-1')) {
+        this.drones.unshift({ id: 'drone-1', name: 'Drone 01', robot: legacyRobot, script: '', status: 'idle' });
+        this.drones = this.drones.slice(0, 4);
+      }
+      this.activeDroneId = this.drones.some(drone => drone.id === state.activeDroneId)
+        ? state.activeDroneId : 'drone-1';
+      this.robot = this.getDrone(this.activeDroneId).robot;
+    } else {
+      this.robot = legacyRobot;
+      this.drones = [{ id: 'drone-1', name: 'Drone 01', robot: this.robot, script: '', status: 'idle' }];
+      this.activeDroneId = 'drone-1';
+      this.nextDroneNumber = 2;
+    }
     this.inventory = { ...this.inventory, ...(state.inventory || {}) };
     this.unlocked = Array.isArray(state.unlocked) ? state.unlocked : this.unlocked;
     this.research = { ...this.research, ...(state.research || {}) };
