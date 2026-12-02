@@ -120,7 +120,7 @@ class ProgramParser {
       }
       return body;
     } catch (error) {
-      if (!/\\bline\\s+\\d+\\b/i.test(error.message)) {
+      if (!/\bline\s+\d+\b/i.test(error.message)) {
         const row = this.lines[Math.max(0, Math.min(this.index - 1, this.lines.length - 1))] || this.current();
         if (row) error.message += ' at line ' + row.line + '.';
       }
