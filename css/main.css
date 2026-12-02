@@ -265,3 +265,43 @@ body.editor-hidden .restore-editor { display: block; }
   .autocomplete-option { padding:5px 7px; font-size:9px; }
   .editor-diagnostics { padding:5px 9px; font-size:8px; }
 }
+
+
+/* Phase 4.2 — coordinated drone fleet */
+.fleet-button { background:#435c43; }
+.toolbar-right #droneSelect { max-width:110px; }
+.run-fleet-button { height:29px; padding:0 10px; border:1px solid #667b4c; border-radius:3px; background:#394b37; color:#d5e5bb; font:9px var(--mono); white-space:nowrap; }
+.run-fleet-button:hover { background:#4a603f; }
+.run-fleet-button:disabled { opacity:.4; cursor:default; }
+.fleet-summary { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; padding:11px 12px; border:1px solid #596447; border-radius:4px; background:#303c30; }
+.fleet-summary > div { display:flex; flex-direction:column; gap:4px; }
+.fleet-summary span { color:#b0bd9b; font:8px var(--mono); letter-spacing:.14em; }
+.fleet-summary b { color:#e4edc9; font:600 13px var(--mono); }
+.fleet-list { display:flex; flex-direction:column; gap:9px; }
+.fleet-card { padding:11px; border:1px solid #414a3e; border-radius:4px; background:#2b332d; }
+.fleet-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.fleet-card-head b { color:#e0e8d4; font-size:12px; }
+.fleet-status { padding:3px 6px; border-radius:3px; background:#465044; color:#c5d0bd; font:8px var(--mono); }
+.fleet-status-running { background:#40583a; color:#d1e6a4; }
+.fleet-status-complete { background:#3d554b; color:#bde1c7; }
+.fleet-status-error { background:#5a3730; color:#efaa97; }
+.fleet-meta { margin-top:6px; color:#a0ae98; font:9px var(--mono); }
+.fleet-card p { margin:7px 0 9px; color:#879587; font:9px var(--mono); }
+.fleet-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.fleet-actions .market-action { padding:7px 8px; font-size:8px; }
+@media (max-width:900px) {
+  .fleet-button { padding:0 8px; }
+  .toolbar-right { gap:5px; }
+  .toolbar-right #droneSelect { max-width:86px; }
+}
+@media (max-width:640px) {
+  .fleet-button { height:29px; padding:0 6px; font-size:8px; }
+  .toolbar-right label[for="droneSelect"] { display:none; }
+  .toolbar-right #droneSelect { max-width:78px; padding:3px 4px; font-size:8px; }
+  .toolbar-right label[for="speedSelect"] { display:none; }
+  .run-fleet-button { height:26px; padding:0 7px; font-size:7px; }
+  .execution-strip { gap:6px; }
+  .execution-info { gap:5px; }
+  .fleet-summary { align-items:flex-start; flex-direction:column; }
+  .fleet-actions .market-action { padding:6px; font-size:7px; }
+}
