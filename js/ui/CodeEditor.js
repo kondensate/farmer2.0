@@ -1,6 +1,12 @@
 const KEYWORDS = new Set(['while', 'for', 'in', 'range', 'if', 'elif', 'else', 'and', 'or', 'not', 'True', 'False', 'None', 'pass', 'def', 'return']);
 const CALLS = new Set(['move', 'turn_left', 'turn_right', 'harvest', 'plant', 'till', 'water', 'fertilize', 'can_harvest', 'get_pos_x', 'get_pos_y', 'get_world_size', 'get_ground_type', 'get_entity_type', 'num_items', 'print']);
 const CONSTANTS = new Set(['Entities', 'Grounds', 'Items', 'North', 'East', 'South', 'West']);
+const COMPLETIONS = [
+  ...KEYWORDS, ...CALLS, ...CONSTANTS,
+  'sell', 'buy_seeds', 'get_money', 'get_biome',
+  'Carrot', 'Wheat', 'Pumpkin', 'Tree', 'Potato', 'Tomato', 'Corn', 'Sunflower', 'Cabbage', 'Beet',
+  'Grassland', 'Soil'
+];
 
 function escapeHtml(text) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -34,7 +40,7 @@ export class CodeEditor {
     this.highlight = highlight;
     this.textarea.value = initialCode;
     this.refresh();
-    this.textarea.addEventListener('input', () => this.refresh());
+    this.textarea.addEventListener('input', () => { this.tabMatch = ''; this.tabIndex = 0; this.refresh(); });
     this.textarea.addEventListener('scroll', () => this.syncScroll());
     this.textarea.addEventListener('keydown', event => this.handleKeydown(event));
   }
