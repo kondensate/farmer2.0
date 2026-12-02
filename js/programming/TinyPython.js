@@ -299,7 +299,7 @@ export class TinyPythonEngine {
       return [];
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
-      const match = message.match(/\\bline\\s+(\\d+)\\b/i);
+      const match = message.match(/\bline\s+(\d+)\b/i);
       return [{ line: match ? Number(match[1]) : 1, message }];
     }
   }
