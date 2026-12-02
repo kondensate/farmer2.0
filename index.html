@@ -79,9 +79,12 @@
         <div class="code-gutter" id="lineNumbers">1</div>
         <div class="code-stack">
           <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
-          <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код программы"></textarea>
+          <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код программы" aria-autocomplete="list" aria-controls="autocompletePopup" aria-expanded="false"></textarea>
+          <div class="autocomplete-popup" id="autocompletePopup" role="listbox" aria-label="Подсказки кода" hidden></div>
         </div>
       </div>
+
+      <div class="editor-diagnostics" id="editorDiagnostics" role="status" aria-live="polite" hidden></div>
 
       <div class="execution-strip">
         <button id="runButton" class="run-button"><span>▶</span> EXECUTE</button>

@@ -112,12 +112,20 @@ class ProgramParser {
   current() { return this.lines[this.index]; }
 
   parse() {
-    const body = this.block(-1);
-    if (this.index < this.lines.length) {
-      const line = this.current();
-      throw new Error('Unexpected indentation at line ' + line.line + '.');
+    try {
+      const body = this.block(-1);
+      if (this.index < this.lines.length) {
+        const line = this.current();
+        throw new Error('Unexpected indentation at line ' + line.line + '.');
+      }
+      return body;
+    } catch (error) {
+      if (!/\bline\s+\d+\b/i.test(error.message)) {
+        const row = this.lines[Math.max(0, Math.min(this.index - 1, this.lines.length - 1))] || this.current();
+        if (row) error.message += ' at line ' + row.line + '.';
+      }
+      throw error;
     }
-    return body;
   }
 
   block(parentIndent) {
@@ -125,6 +133,8 @@ class ProgramParser {
     while (this.index < this.lines.length) {
       const row = this.current();
       if (row.indent <= parentIndent) break;
+      const expectedIndent = parentIndent === -1 ? 0 : parentIndent + 4;
+      if (row.indent !== expectedIndent) throw new Error('Unexpected indentation at line ' + row.line + '.');
       nodes.push(this.statement(row));
     }
     return nodes;
@@ -133,8 +143,8 @@ class ProgramParser {
   consumeBody(indent) {
     const body = this.block(indent);
     if (body.length === 0) {
-      const row = this.current();
-      if (row && row.indent > indent) throw new Error('Empty block at line ' + row.line + '.');
+      const header = this.lines[this.index - 1];
+      throw new Error('Expected an indented block at line ' + (header ? header.line : 1) + '.');
     }
     return body;
   }
@@ -281,6 +291,17 @@ export class TinyPythonEngine {
 
   compile(source) {
     return new ProgramParser(source).parse();
+  }
+
+  diagnose(source) {
+    try {
+      this.compile(source);
+      return [];
+    } catch (error) {
+      const message = error && error.message ? error.message : String(error);
+      const match = message.match(/\bline\s+(\d+)\b/i);
+      return [{ line: match ? Number(match[1]) : 1, message }];
+    }
   }
 
   *run(source) {

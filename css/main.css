@@ -246,3 +246,22 @@ body.editor-hidden .restore-editor { display: block; }
   .biome-art { flex-basis:36px; width:36px; height:36px; font-size:20px; }
   .biome-card .unlock-button { min-width:58px; padding:7px; font-size:8px; }
 }
+
+
+/* Phase 4.1 — smart code editor */
+.code-line { display:block; min-height:1.72em; line-height:1.72; }
+.code-line.has-error { background:rgba(193,83,67,.16); box-shadow:inset 2px 0 #df806d; }
+.gutter-line { display:block; min-height:1.72em; line-height:1.72; }
+.gutter-line.has-error { color:#ef927f; font-weight:500; }
+.editor-diagnostics { flex:0 0 auto; padding:6px 13px; border-top:1px solid #553b35; background:#332824; color:#ef9c87; font:9px/1.45 var(--mono); white-space:normal; overflow-wrap:anywhere; }
+.editor-diagnostics[hidden] { display:none; }
+.autocomplete-popup { position:absolute; z-index:5; min-width:155px; max-width:min(270px,calc(100% - 16px)); max-height:190px; overflow:auto; padding:4px; border:1px solid #68784d; border-radius:4px; background:rgba(35,43,36,.98); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+.autocomplete-popup[hidden] { display:none; }
+.autocomplete-option { display:block; width:100%; padding:6px 9px; border:0; border-radius:2px; background:transparent; color:#c8d6b8; text-align:left; font:10px var(--mono); cursor:pointer; }
+.autocomplete-option:hover,.autocomplete-option.is-active { background:#48583a; color:#f0f3df; }
+.autocomplete-option[aria-selected="true"]::before { content:'› '; color:#d5e79a; }
+@media (max-width:640px) {
+  .autocomplete-popup { max-height:145px; min-width:135px; }
+  .autocomplete-option { padding:5px 7px; font-size:9px; }
+  .editor-diagnostics { padding:5px 9px; font-size:8px; }
+}

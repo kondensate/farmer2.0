@@ -31,7 +31,11 @@ const saved = saveManager.load();
 const simulation = new FarmSimulation(saved && saved.simulation);
 const engine = new TinyPythonEngine(simulation);
 const initialCode = saved && saved.code ? saved.code : STARTER_CODE;
-const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialCode);
+const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialCode, {
+  suggestionPopup: $('autocompletePopup'),
+  diagnosticBar: $('editorDiagnostics')
+});
+editor.setValidator(source => engine.diagnose(source));
 
 let scene = null;
 let running = false;

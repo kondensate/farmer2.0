@@ -21,6 +21,26 @@ try {
   if (!rendererInfo.webgl2) throw new Error('The WebGL2 rendering context is unavailable.');
   if (rendererInfo.width < 100 || rendererInfo.height < 100) throw new Error('The 3D canvas has an invalid size.');
 
+  const editor = page.locator('#codeEditor');
+  const starterCode = await editor.inputValue();
+  await editor.fill('harv');
+  await page.locator('#autocompletePopup [data-completion="harvest"]').waitFor({ state: 'visible' });
+  await editor.press('ArrowDown');
+  await editor.press('Enter');
+  if (await editor.inputValue() !== 'harvest') throw new Error('Autocomplete did not accept the selected command.');
+
+  await editor.fill('if True:\nmove()');
+  await page.locator('#editorDiagnostics:not([hidden])').waitFor({ state: 'visible' });
+  if (!(await page.locator('#codeHighlight .code-line.has-error').count())) {
+    throw new Error('Syntax error was not highlighted on the editor line.');
+  }
+  if (!(await page.locator('#lineNumbers .gutter-line.has-error').count())) {
+    throw new Error('The gutter did not mark the syntax error line.');
+  }
+  const diagnosticText = await page.locator('#editorDiagnostics').textContent();
+  if (!diagnosticText.includes('LINE 1')) throw new Error('Syntax diagnostic did not report its line number.');
+  await editor.fill(starterCode);
+
   await page.locator('#speedSelect').selectOption('45');
   await page.locator('#runButton').click();
   await page.waitForFunction(() => {
