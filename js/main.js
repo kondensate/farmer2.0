@@ -34,7 +34,7 @@ let selectedDroneId = simulation.activeDroneId || 'drone-1';
 const initialDrone = simulation.getDrone(selectedDroneId) || simulation.drones[0];
 selectedDroneId = initialDrone.id;
 simulation.setActiveDrone(selectedDroneId);
-if (!initialDrone.script) initialDrone.script = saved && saved.code ? saved.code : STARTER_CODE;
+if (!initialDrone.script && !(saved && saved.simulation && Array.isArray(saved.simulation.drones))) initialDrone.script = saved && saved.code ? saved.code : STARTER_CODE;
 const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialDrone.script, {
   suggestionPopup: $('autocompletePopup'),
   diagnosticBar: $('editorDiagnostics')
