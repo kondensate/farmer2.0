@@ -158,8 +158,8 @@ test('two interpreter generators can interleave commands using separate drone co
   const farm = new FarmSimulation();
   farm.addDrone();
   const engine = new TinyPythonEngine(farm);
-  const first = engine.run('move(East)\\nmove(East)');
-  const second = engine.run('move(West)\\nmove(West)');
+  const first = engine.run(['move(East)', 'move(East)'].join(String.fromCharCode(10)));
+  const second = engine.run(['move(West)', 'move(West)'].join(String.fromCharCode(10)));
 
   farm.setActiveDrone('drone-1');
   let instruction = first.next().value;
