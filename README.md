@@ -30,6 +30,9 @@ Then visit http://localhost:8080.
 - Research unlocks new crop seeds, new regions, and staged farm expansions up to 12×12 tiles.
 - Research unlocks, farm expansion, resource inventory, growth simulation, local saves, and JSON export.
 - A starter automation script that sweeps the field in a serpentine pattern.
+- Multi-drone fleet: hire up to four drones, each with its own position, battery, saved Python-like script, and execution status.
+- Run one selected drone or launch all assigned programs together; the scheduler interleaves instructions and prevents active drones from occupying the same tile.
+- Fleet task presets for harvesting, watering, and planting; shared crops, inventory, wallet, and research let workers cooperate.
 
 ## Controls
 
@@ -69,7 +72,7 @@ The language is intentionally a safe subset rather than CPython. User functions 
 - css/main.css — responsive HUD, editor, and overlays
 - js/main.js — app orchestration, execution loop, HUD, saves
 - js/scene/WorldScene.js — Three.js scene, low-poly assets, drone, camera, picking
-- js/game/FarmSimulation.js — world, crops, resources, research, progression
+- js/game/FarmSimulation.js — world, crops, resources, research, progression, and independent drone fleet
 - js/programming/TinyPython.js — tokenizer, expression parser, block parser, interpreter
 - js/ui/CodeEditor.js — editor, syntax highlighting, indentation, line numbers
 - js/save/SaveManager.js — browser persistence
