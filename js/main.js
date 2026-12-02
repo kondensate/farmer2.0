@@ -30,8 +30,12 @@ const saveManager = new SaveManager();
 const saved = saveManager.load();
 const simulation = new FarmSimulation(saved && saved.simulation);
 const engine = new TinyPythonEngine(simulation);
-const initialCode = saved && saved.code ? saved.code : STARTER_CODE;
-const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialCode, {
+let selectedDroneId = simulation.activeDroneId || 'drone-1';
+const initialDrone = simulation.getDrone(selectedDroneId) || simulation.drones[0];
+selectedDroneId = initialDrone.id;
+simulation.setActiveDrone(selectedDroneId);
+if (!initialDrone.script) initialDrone.script = saved && saved.code ? saved.code : STARTER_CODE;
+const editor = new CodeEditor($('codeEditor'), $('lineNumbers'), $('codeHighlight'), initialDrone.script, {
   suggestionPopup: $('autocompletePopup'),
   diagnosticBar: $('editorDiagnostics')
 });
@@ -45,6 +49,7 @@ let selected = { x: 0, y: 0 };
 let messages = [];
 let lastSync = 0;
 let lastHud = 0;
+let workerRuns = [];
 
 try {
   scene = new WorldScene($('worldViewport'), simulation, (x, y, cell) => {
@@ -87,18 +92,53 @@ function updateTileInspector(cell = simulation.grid[selected.y][selected.x]) {
     : (cell && cell.ground === 'soil' ? 'Prepared soil' : 'Grassland');
 }
 
+function activeDrone() {
+  return simulation.getDrone(selectedDroneId) || simulation.drones[0];
+}
+
+function refreshDroneSelector() {
+  const selector = $('droneSelect');
+  if (!selector) return;
+  selector.innerHTML = simulation.drones.map(drone =>
+    '<option value="' + escapeHtml(drone.id) + '">' + escapeHtml(drone.name) + '</option>'
+  ).join('');
+  selector.value = selectedDroneId;
+  selector.disabled = running;
+}
+
 function refreshHUD() {
   renderResources();
   const biome = simulation.getBiomeInfo();
+  const drone = activeDrone();
   $('worldLabelTitle').textContent = biome.name;
   $('worldSubtitle').textContent = biome.subtitle;
   $('sectorLabel').textContent = 'SECTOR · ' + biome.id.toUpperCase();
   $('dayValue').textContent = 'DAY ' + String(simulation.day).padStart(2, '0');
   $('clockValue').textContent = clockText();
-  $('dronePosition').textContent = 'X ' + simulation.robot.x + ' · Y ' + simulation.robot.y;
-  $('droneStatus').textContent = running ? (paused ? 'DRONE PAUSED' : 'DRONE EXECUTING') : 'DRONE ONLINE';
-  $('droneStatus').style.color = running ? (paused ? '#9a753d' : '#536f39') : '';
+  $('dronePosition').textContent = 'X ' + drone.robot.x + ' · Y ' + drone.robot.y;
+  const state = running && paused ? 'PAUSED' : drone.status.toUpperCase();
+  $('droneStatus').textContent = drone.name.toUpperCase() + ' · ' + state;
+  $('droneStatus').style.color = drone.status === 'running' ? (paused ? '#9a753d' : '#536f39') : '';
+  refreshDroneSelector();
   updateTileInspector();
+}
+
+function selectDrone(id) {
+  if (running) return;
+  const current = activeDrone();
+  current.script = editor.getValue();
+  const next = simulation.setActiveDrone(id);
+  selectedDroneId = next.id;
+  editor.setValue(next.script || '');
+  $('fileName').textContent = next.id.replace('-', '_') + '.py';
+  selected = { x: next.robot.x, y: next.robot.y };
+  refreshDroneSelector();
+  if (scene) {
+    scene.setSelection(selected.x, selected.y);
+    scene.syncFromSimulation(true);
+  }
+  refreshHUD();
+  persist(false);
 }
 
 function addConsole(message, type = 'system') {
@@ -131,6 +171,7 @@ function toast(message) {
 }
 
 function persist(showToast = false) {
+  activeDrone().script = editor.getValue();
   const ok = saveManager.save({ simulation: simulation.getState(), code: editor.getValue() });
   $('fileState').textContent = ok ? '●' : '!';
   $('fileState').style.color = ok ? '#a6c45f' : '#e58d69';
@@ -141,69 +182,104 @@ function persist(showToast = false) {
 function setExecutionState(state) {
   $('executionState').textContent = state;
   $('runButton').disabled = running;
+  $('runFleetButton').disabled = running;
   $('stopButton').style.opacity = running ? '1' : '.45';
   $('pauseButton').style.opacity = running ? '1' : '.45';
   $('pauseButton').textContent = paused ? '▶' : 'Ⅱ';
   $('runButton').innerHTML = running ? '<span>●</span> RUNNING' : '<span>▶</span> EXECUTE';
+  refreshDroneSelector();
 }
 
-async function startProgram() {
+async function runPrograms(droneIds, label) {
   if (running) return;
-  const code = editor.getValue();
-  try {
-    engine.compile(code);
-  } catch (error) {
-    addConsole('Syntax error: ' + error.message, 'error');
-    $('executionState').textContent = 'SYNTAX ERROR';
+  activeDrone().script = editor.getValue();
+  const drones = droneIds.map(id => simulation.getDrone(id)).filter(Boolean);
+  const workers = drones.filter(drone => String(drone.script || '').trim());
+  if (!workers.length) {
+    toast('Assign a script to at least one drone first.');
     return;
   }
+
+  for (const drone of workers) {
+    try {
+      engine.compile(drone.script);
+    } catch (error) {
+      addConsole(drone.name + ' syntax error: ' + error.message, 'error');
+      simulation.setActiveDrone(selectedDroneId);
+      $('executionState').textContent = 'SYNTAX ERROR';
+      return;
+    }
+  }
+
   runToken += 1;
   const token = runToken;
-  const iterator = engine.run(code);
+  workerRuns = workers.map(drone => ({
+    drone, iterator: engine.run(drone.script), state: 'running'
+  }));
+  for (const worker of workerRuns) worker.drone.status = 'running';
   running = true;
   paused = false;
   setExecutionState('EXECUTING');
   $('progressBar').style.width = '0%';
-  addConsole('Program started.', 'success');
+  addConsole(label + ' started · ' + workers.length + ' drone(s).', 'success');
 
   try {
-    while (running && token === runToken) {
+    while (running && token === runToken && workerRuns.some(worker => worker.state === 'running')) {
       if (paused) {
         await delay(65);
         continue;
       }
-      const result = iterator.next();
-      if (result.done) break;
-      const instruction = result.value;
-      $('lineLabel').textContent = 'LINE ' + instruction.line;
-      if (instruction.type === 'log') {
-        addConsole(instruction.message, 'system');
-        continue;
-      }
-      try {
-        const message = simulation.executeAction(instruction.name, instruction.args);
-        const isMove = instruction.name === 'move';
-        if (instruction.name === 'clear') clearConsole();
-        else if (!isMove || simulation.actions % 7 === 0) addConsole(message, 'system');
-        if (isMove) {
-          selected = { x: simulation.robot.x, y: simulation.robot.y };
-          if (scene) scene.setSelection(selected.x, selected.y);
+
+      for (const worker of workerRuns) {
+        if (worker.state !== 'running') continue;
+        simulation.setActiveDrone(worker.drone.id);
+        try {
+          const result = worker.iterator.next();
+          if (result.done) {
+            worker.state = 'complete';
+            worker.drone.status = 'complete';
+            addConsole(worker.drone.name + ' completed its program.', 'success');
+            continue;
+          }
+
+          const instruction = result.value;
+          $('lineLabel').textContent = worker.drone.name.toUpperCase() + ' · LINE ' + instruction.line;
+          if (instruction.type === 'log') {
+            addConsole(worker.drone.name + ': ' + instruction.message, 'system');
+          } else {
+            const message = simulation.executeAction(instruction.name, instruction.args);
+            const isMove = instruction.name === 'move';
+            if (!isMove || simulation.actions % 7 === 0) {
+              addConsole(worker.drone.name + ': ' + message, 'system');
+            }
+            if (isMove && worker.drone.id === selectedDroneId) {
+              selected = { x: worker.drone.robot.x, y: worker.drone.robot.y };
+              if (scene) scene.setSelection(selected.x, selected.y);
+            }
+          }
+        } catch (error) {
+          worker.state = 'error';
+          worker.drone.status = 'error';
+          addConsole(worker.drone.name + ' runtime error: ' + error.message, 'error');
         }
-        if (scene) scene.syncFromSimulation();
-        $('progressBar').style.width = ((simulation.actions % (simulation.size * simulation.size)) / (simulation.size * simulation.size) * 100) + '%';
-        refreshHUD();
-        persist(false);
-      } catch (error) {
-        addConsole('Runtime error: ' + error.message, 'error');
-        $('executionState').textContent = 'RUNTIME ERROR';
-        break;
       }
-      const speed = Number($('speedSelect').value) || 350;
-      await delay(simulation.research.turbo ? Math.max(25, speed * 0.78) : speed);
+
+      simulation.setActiveDrone(selectedDroneId);
+      if (scene) scene.syncFromSimulation();
+      $('progressBar').style.width = ((simulation.actions % (simulation.size * simulation.size)) / (simulation.size * simulation.size) * 100) + '%';
+      refreshHUD();
+      persist(false);
+
+      if (workerRuns.some(worker => worker.state === 'running')) {
+        const speed = Number($('speedSelect').value) || 350;
+        await delay(simulation.research.turbo ? Math.max(25, speed * 0.78) : speed);
+      }
     }
+
     if (running && token === runToken) {
-      $('executionState').textContent = 'COMPLETE';
-      addConsole('Program finished.', 'success');
+      const hasErrors = workerRuns.some(worker => worker.state === 'error');
+      $('executionState').textContent = hasErrors ? 'COMPLETE · ERRORS' : 'COMPLETE';
+      addConsole(hasErrors ? 'Fleet finished with errors.' : 'All drone programs finished.', hasErrors ? 'error' : 'success');
     }
   } catch (error) {
     console.error(error);
@@ -213,18 +289,37 @@ async function startProgram() {
     if (token === runToken) {
       running = false;
       paused = false;
-      setExecutionState($('executionState').textContent === 'RUNTIME ERROR' || $('executionState').textContent === 'SYNTAX ERROR' ? 'ERROR' : $('executionState').textContent === 'COMPLETE' ? 'COMPLETE' : 'STOPPED');
+      simulation.setActiveDrone(selectedDroneId);
+      setExecutionState($('executionState').textContent.startsWith('COMPLETE') ? $('executionState').textContent : $('executionState').textContent === 'RUNTIME ERROR' ? 'ERROR' : 'STOPPED');
+      if (scene) scene.syncFromSimulation();
       refreshHUD();
       persist(false);
     }
   }
 }
 
+function startProgram() {
+  const drone = activeDrone();
+  if (!drone) return;
+  drone.script = editor.getValue();
+  runPrograms([drone.id], drone.name + ' program');
+}
+
+function startFleetProgram() {
+  activeDrone().script = editor.getValue();
+  const assigned = simulation.drones.filter(drone => String(drone.script || '').trim());
+  if (assigned.length < 2) {
+    toast('Assign scripts to at least two drones in the Fleet panel.');
+    return;
+  }
+  runPrograms(assigned.map(drone => drone.id), 'Fleet automation');
+}
+
 function pauseProgram() {
   if (!running) return;
   paused = !paused;
   setExecutionState(paused ? 'PAUSED' : 'EXECUTING');
-  addConsole(paused ? 'Execution paused.' : 'Execution resumed.', 'system');
+  addConsole(paused ? 'Fleet paused.' : 'Fleet resumed.', 'system');
 }
 
 function stopProgram() {
@@ -232,8 +327,17 @@ function stopProgram() {
   runToken += 1;
   running = false;
   paused = false;
+  for (const worker of workerRuns) {
+    if (worker.state === 'running') {
+      worker.state = 'stopped';
+      worker.drone.status = 'stopped';
+    }
+  }
+  simulation.setActiveDrone(selectedDroneId);
   setExecutionState('STOPPED');
-  addConsole('Program stopped by user.', 'system');
+  addConsole('Fleet stopped by user.', 'system');
+  if (scene) scene.syncFromSimulation();
+  refreshHUD();
   persist(false);
 }
 
@@ -267,6 +371,44 @@ function showMarket() {
     '<button class="market-action market-action-secondary" data-market-sell-all>SELL ALL PRODUCE</button></div>' +
     '<p class="market-note">Harvest crops with your drone, then sell stored produce to fund more seeds and research.</p>';
   openModal('Farm market', 'TRADE & SUPPLIES', html);
+}
+
+const FLEET_TASKS = {
+  harvest: {
+    label: 'Harvest ready crop',
+    code: "if can_harvest():\\n    harvest()\\nelse:\\n    print('No ripe crop on this tile.')"
+  },
+  water: {
+    label: 'Water current crop',
+    code: "if get_entity_type() != Entities.None:\\n    water()\\nelse:\\n    print('No crop on this tile.')"
+  },
+  plant: {
+    label: 'Prepare and plant carrot',
+    code: "if get_ground_type() == Grounds.Grassland:\\n    till()\\nif get_entity_type() == Entities.None:\\n    plant(Entities.Carrot)"
+  }
+};
+
+function showFleet() {
+  const drones = simulation.drones;
+  const cards = drones.map(drone => {
+    const hasScript = Boolean(String(drone.script || '').trim());
+    const status = drone.status.toUpperCase();
+    return '<article class="fleet-card">' +
+      '<div class="fleet-card-head"><b>🚁 ' + escapeHtml(drone.name) + '</b><span class="fleet-status fleet-status-' + escapeHtml(drone.status) + '">' + status + '</span></div>' +
+      '<div class="fleet-meta">X ' + drone.robot.x + ' · Y ' + drone.robot.y + '　BATTERY ' + Math.round(drone.robot.energy) + '%</div>' +
+      '<p>' + (hasScript ? 'Program assigned · ' + String(drone.script.split('\\n').length) + ' lines' : 'No program assigned yet') + '</p>' +
+      '<div class="fleet-actions">' +
+        '<button class="market-action" data-fleet-edit="' + escapeHtml(drone.id) + '">EDIT CODE</button>' +
+        '<button class="market-action market-action-secondary" data-fleet-task="harvest" data-drone-id="' + escapeHtml(drone.id) + '">HARVEST</button>' +
+        '<button class="market-action market-action-secondary" data-fleet-task="water" data-drone-id="' + escapeHtml(drone.id) + '">WATER</button>' +
+        '<button class="market-action market-action-secondary" data-fleet-task="plant" data-drone-id="' + escapeHtml(drone.id) + '">PLANT</button>' +
+      '</div></article>';
+  }).join('');
+  const canHire = drones.length < 4 && simulation.money >= 80;
+  const html = '<div class="fleet-summary"><div><span>ACTIVE FLEET</span><b>' + drones.length + ' / 4 DRONES</b></div><button class="market-action" data-fleet-hire ' + (canHire ? '' : 'disabled') + '>＋ HIRE DRONE · 80 🪙</button></div>' +
+    '<div class="fleet-list">' + cards + '</div>' +
+    '<p class="market-note">Each drone has its own location, battery and Python-like script. Choose a quick task or edit its program, then use RUN FLEET to interleave all assigned programs. Shared crops and storage make teamwork possible.</p>';
+  openModal('Drone fleet', 'AUTONOMOUS WORKERS', html);
 }
 
 function showBiomes() {
@@ -317,7 +459,9 @@ function showHelp() {
     ['buy_seeds(10)', 'Buy 10 seed units for 40 coins.'],
     ['get_money()', 'Read your current wallet balance.'],
     ['def sweep_row(y):', 'Define reusable helper functions with parameters.'],
-    ['get_biome()', 'Read the active biome name.']
+    ['get_biome()', 'Read the active biome name.'],
+    ['Drone fleet', 'Hire up to four drones, give each its own script, then run all assigned scripts together.'],
+    ['Fleet automation', 'The scheduler interleaves drone instructions; each drone keeps its own position and battery.']
   ];
   openModal('Programming guide', 'FARM OS LANGUAGE REFERENCE', '<div class="help-grid">' + commands.map(([code, description]) =>
     '<div class="help-command"><code>' + code + '</code><p>' + description + '</p></div>'
@@ -325,7 +469,7 @@ function showHelp() {
 }
 
 function showSettings() {
-  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.2 · BIOME FRONTIER</b></div>');
+  openModal('Settings & saves', 'LOCAL FARM DATA', '<div class="settings-row"><span>Export your farm, scripts and drone fleet as a JSON save file</span><button id="exportSave">EXPORT</button></div><div class="settings-row"><span>Reset the farm and clear this browser save</span><button id="resetSave">RESET</button></div><div class="settings-row"><span>Build</span><b>FARM OS 1.3 · DRONE FLEET</b></div>');
   $('exportSave').addEventListener('click', () => {
     const data = JSON.stringify({ simulation: simulation.getState(), code: editor.getValue() }, null, 2);
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -343,6 +487,9 @@ function showSettings() {
 }
 
 $('runButton').addEventListener('click', startProgram);
+$('runFleetButton').addEventListener('click', startFleetProgram);
+$('fleetButton').addEventListener('click', showFleet);
+$('droneSelect').addEventListener('change', event => selectDrone(event.target.value));
 $('pauseButton').addEventListener('click', pauseProgram);
 $('stopButton').addEventListener('click', stopProgram);
 $('saveButton').addEventListener('click', () => persist(true));
@@ -366,6 +513,43 @@ $('editorWindow').addEventListener('click', event => {
   if (button) editor.insert(button.dataset.insert);
 });
 $('modalContent').addEventListener('click', event => {
+  const hireButton = event.target.closest('[data-fleet-hire]');
+  const editButton = event.target.closest('[data-fleet-edit]');
+  const taskButton = event.target.closest('[data-fleet-task]');
+  if (!hireButton && !editButton && !taskButton) return;
+
+  if (hireButton) {
+    try {
+      const message = simulation.addDrone();
+      refreshDroneSelector();
+      if (scene) scene.syncFromSimulation(true);
+      persist(false);
+      showFleet();
+      refreshHUD();
+      toast(message);
+    } catch (error) { toast(error.message); }
+    return;
+  }
+
+  if (editButton) {
+    selectDrone(editButton.dataset.fleetEdit);
+    closeModal();
+    return;
+  }
+
+  if (taskButton) {
+    const drone = simulation.getDrone(taskButton.dataset.droneId);
+    const task = FLEET_TASKS[taskButton.dataset.fleetTask];
+    if (!drone || !task) return;
+    drone.script = task.code.replaceAll('\\\\n', '\\n');
+    if (drone.id === selectedDroneId) editor.setValue(drone.script);
+    persist(false);
+    showFleet();
+    toast(task.label + ' assigned to ' + drone.name + '.');
+  }
+});
+
+$('modalContent').addEventListener('click', event => {
   const button = event.target.closest('[data-unlock]');
   if (!button) return;
   try {
@@ -380,7 +564,11 @@ $('modalContent').addEventListener('click', event => {
     toast(error.message);
   }
 });
-$('codeEditor').addEventListener('input', () => { $('fileState').textContent = '●'; $('fileState').style.color = '#d7b86c'; });
+$('codeEditor').addEventListener('input', () => {
+  activeDrone().script = editor.getValue();
+  $('fileState').textContent = '●';
+  $('fileState').style.color = '#d7b86c';
+});
 $('codeEditor').addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault();
@@ -438,7 +626,9 @@ function gameTick(now) {
 requestAnimationFrame(gameTick);
 window.setInterval(() => persist(false), 12000);
 
+refreshDroneSelector();
+$('fileName').textContent = selectedDroneId.replace('-', '_') + '.py';
 setExecutionState('READY');
 refreshHUD();
-addConsole('Farm OS initialized. 3D drone online.', 'success');
+addConsole('Farm OS initialized. ' + simulation.drones.length + ' drone(s) online.', 'success');
 if (saved) addConsole('Local farm save restored.', 'system');
