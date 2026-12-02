@@ -106,7 +106,7 @@ test('automation code can query the active biome', () => {
 
 test('live editor diagnostics identify a missing block on its source line', () => {
   const engine = new TinyPythonEngine(new FarmSimulation());
-  const diagnostics = engine.diagnose('till()\\nif True:\\nwater()');
+  const diagnostics = engine.diagnose('till()\nif True:\nwater()');
   assert.equal(diagnostics.length, 1);
   assert.equal(diagnostics[0].line, 2);
   assert.match(diagnostics[0].message, /indented block/i);
@@ -114,7 +114,7 @@ test('live editor diagnostics identify a missing block on its source line', () =
 
 test('live editor diagnostics reject unexpected top-level indentation', () => {
   const engine = new TinyPythonEngine(new FarmSimulation());
-  const diagnostics = engine.diagnose('\\n    move(East)');
+  const diagnostics = engine.diagnose('\n    move(East)');
   assert.equal(diagnostics[0].line, 2);
   assert.match(diagnostics[0].message, /Unexpected indentation/i);
 });
@@ -127,6 +127,6 @@ test('valid nested automation code has no editor diagnostics', () => {
     '        harvest()',
     '    else:',
     '        water()'
-  ].join('\\n');
+  ].join('\n');
   assert.deepEqual(engine.diagnose(code), []);
 });
