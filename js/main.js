@@ -376,15 +376,24 @@ function showMarket() {
 const FLEET_TASKS = {
   harvest: {
     label: 'Harvest ready crop',
-    code: "if can_harvest():\\n    harvest()\\nelse:\\n    print('No ripe crop on this tile.')"
+    code: `if can_harvest():
+    harvest()
+else:
+    print('No ripe crop on this tile.')`
   },
   water: {
     label: 'Water current crop',
-    code: "if get_entity_type() != Entities.None:\\n    water()\\nelse:\\n    print('No crop on this tile.')"
+    code: `if get_entity_type() != Entities.None:
+    water()
+else:
+    print('No crop on this tile.')`
   },
   plant: {
     label: 'Prepare and plant carrot',
-    code: "if get_ground_type() == Grounds.Grassland:\\n    till()\\nif get_entity_type() == Entities.None:\\n    plant(Entities.Carrot)"
+    code: `if get_ground_type() == Grounds.Grassland:
+    till()
+if get_entity_type() == Entities.None:
+    plant(Entities.Carrot)`
   }
 };
 
