@@ -29,7 +29,7 @@ try {
   await editor.press('Enter');
   if (await editor.inputValue() !== 'harvest') throw new Error('Autocomplete did not accept the selected command.');
 
-  await editor.fill('if True:\\nmove()');
+  await editor.fill('if True:\nmove()');
   await page.locator('#editorDiagnostics:not([hidden])').waitFor({ state: 'visible' });
   if (!(await page.locator('#codeHighlight .code-line.has-error').count())) {
     throw new Error('Syntax error was not highlighted on the editor line.');
